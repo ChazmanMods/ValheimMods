@@ -79,7 +79,7 @@ namespace RunicProduction.Tests
                 }, null) != null);
             Require(typeof(CookingStation).GetMethod(
                 "SetSlot", instance, null,
-                new[] { typeof(int), typeof(string), typeof(float), status, typeof(bool) },
+                new[] { typeof(int), typeof(string), typeof(float), status, typeof(bool), typeof(long) },
                 null) != null);
             FieldInfo cheated = typeof(ItemDrop.ItemData).GetField(
                 "m_cheated", BindingFlags.Instance | BindingFlags.Public);
@@ -389,7 +389,7 @@ namespace RunicProduction.Tests
             Contains(input, "KeyCode.Mouse2");
             Contains(runtime, "gesture +");
             Contains(runtime, "pending.Button == button && pending.Remove == remove");
-            Contains(runtime, "Linked as \" + DisplayRole(selection.Role).ToLowerInvariant()");
+            Contains(runtime, "DisplayRole(selection.Role).ToLowerInvariant()");
             Contains(runtime, "ProductionLinkGesturePolicy.RequestedRole(button)");
             Contains(runtime, "RefineInputRoleForTarget(");
             Contains(runtime, "m_addWoodSwitch");

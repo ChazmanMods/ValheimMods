@@ -65,7 +65,7 @@ namespace RunicProduction.Integration
             CookingStatusType.MakeByRefType(), typeof(bool).MakeByRefType());
         private static readonly MethodInfo CookingSetSlotMethod = RequiredMethod(
             typeof(CookingStation), "SetSlot", typeof(int), typeof(string),
-            typeof(float), CookingStatusType, typeof(bool));
+            typeof(float), CookingStatusType, typeof(bool), typeof(long));
         private static readonly MethodInfo CookingGetFuelMethod =
             RequiredMethod(typeof(CookingStation), "GetFuel");
         private static readonly MethodInfo CookingSetFuelMethod =
@@ -305,7 +305,8 @@ namespace RunicProduction.Integration
                 item ?? string.Empty,
                 elapsed,
                 Enum.ToObject(CookingStatusType, (int)status),
-                cheated
+                cheated,
+                0L
             });
             ZNetView view = View(station);
             if (view != null && view.IsValid())
