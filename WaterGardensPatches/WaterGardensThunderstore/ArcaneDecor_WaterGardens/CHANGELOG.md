@@ -67,3 +67,7 @@ Bring ponds, flowers, light, and nature sounds to your Valheim builds.
 - **Adjustable lighting and glowing orbs** for lanterns, fountains, and the dragon statue.
 - **Seven night-ambience recordings** with loudness, speed, distance, and nighttime controls, alongside adjustable yellow fireflies.
 - **Positional fountain and waterfall audio.** Each pond controls its outgoing waterfalls' volume and audible distance. Small and tall waterfalls select different recordings according to their vertical drop, with an adjustable threshold.
+# 1.3.5
+
+- Keep decorative rocks grounded on terrain and shoreline ground; rocks float only when placed over a Water Gardens pond.
+

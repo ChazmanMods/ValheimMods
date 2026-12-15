@@ -2,8 +2,8 @@
 
 Use the **Chazman** team for both uploads.
 
-1. Upload `Chazman-ArcaneDecor_WaterGardens-1.3.4.zip` as an update to the existing ArcaneDecor_WaterGardens listing.
-2. Once that version is available, upload `Chazman-ArcaneDecor_WaterGardens_KoiFish-0.2.2.zip` as the new optional add-on. Its dependency is `Chazman-ArcaneDecor_WaterGardens-1.3.4`.
+1. Upload `Chazman-ArcaneDecor_WaterGardens-1.3.5.zip` as an update to the existing ArcaneDecor_WaterGardens listing.
+2. Once that version is available, upload `Chazman-ArcaneDecor_WaterGardens_KoiFish-0.2.2.zip` as the new optional add-on. Its dependency remains `Chazman-ArcaneDecor_WaterGardens-1.3.4` until the add-on metadata is deliberately republished.
 
 Public documentation/display names are ArcaneDecor:WaterGardens and ArcaneDecor:WaterGardens:KoiFish. Thunderstore IDs use underscores because colons are not allowed in package IDs.
 
