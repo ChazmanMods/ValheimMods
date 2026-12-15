@@ -3,7 +3,7 @@ namespace RunicLilyPads
 {
     public sealed class GardenFloat:MonoBehaviour
     {
-        // 0 rock (always floats), 1 lantern, 2 fountain, 3 statue.
+        // 0 rock, 1 lantern, 2 fountain, 3 statue. Rocks float only over a pond.
         public int Kind;Transform visual;Vector3 rest;float rockCenter;
         void Awake(){visual=transform.Find("garden_visual");if(visual){rest=visual.localPosition;
                 float low=float.PositiveInfinity,high=float.NegativeInfinity;
@@ -13,7 +13,7 @@ namespace RunicLilyPads
                 }
                 if(!float.IsInfinity(low))rockCenter=(low+high)*.5f;
             }}
-        internal bool Floating(GardenPiece pond){var s=RiverGardens.SettingsAt(transform.position)??(pond?PondNetwork.GroupSettings(pond):new GardenSettings());return Kind==0||Kind==1&&s.FloatLanterns||Kind==2&&s.FloatFountains||Kind==3&&s.FloatStatues;}
+        internal bool Floating(GardenPiece pond){var s=RiverGardens.SettingsAt(transform.position)??(pond?PondNetwork.GroupSettings(pond):new GardenSettings());return Kind==0&&pond||Kind==1&&s.FloatLanterns||Kind==2&&s.FloatFountains||Kind==3&&s.FloatStatues;}
         internal float Height(){var pond=PondNetwork.At(transform.position);float water=LilyFloat.WaterAt(transform.position);
             bool hasGround=Heightmap.GetHeight(transform.position,out var ground);
             if(water>-1000&&(!hasGround||water>ground+.02f)&&Floating(pond))return Kind==0?water-rockCenter*transform.lossyScale.y:water+.015f;
