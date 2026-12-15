@@ -2,6 +2,12 @@
 
 Runic mods for building, crafting, storage, exploration and server administration, created by Charles Sammons (Chazman).
 
+## Player support and testing
+
+[Choose a profile and check compatibility](./docs/COMPATIBILITY.md) · [Player questions](./docs/PLAYER-FAQ.md) · [Report a bug](https://github.com/ChazmanMods/ValheimMods/issues/new?template=bug.yml)
+
+[How we test and what passed](./docs/VALIDATION.md) · [Independent mod developers](./docs/CREDITS.md) · [Discord alerts for maintainers](./docs/DISCORD.md)
+
 ## Current source
 
 Source synchronized October 20, 2026. The [source catalog](./docs/SOURCE-CATALOG.json) records the imported module versions and their workspace provenance.

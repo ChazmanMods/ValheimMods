@@ -131,9 +131,10 @@ jobs:
                   name = 'New comment'
                   link += '#issuecomment-'+str(int(e['comment']['id']))
               clean = ' '.join(''.join(c if c.isprintable() else ' ' for c in issue['title']).split())
+              clean = re.sub(r'(?i)(?:https?://|www\.)\S+', '[link]', clean)
               title = f'#{number}  '+clean[:112]
               actor = e['sender']['login'][:45]
-          # No comment text, logs, author-provided URLs, or role mentions.
+          # Only the GitHub permalink becomes the embed target. No body or mentions.
           def deliver(url, destination):
               match = re.fullmatch(r'https://discord\.com/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9._-]+', url)
               if not match:

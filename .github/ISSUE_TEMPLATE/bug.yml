@@ -1,0 +1,83 @@
+name: Report a Valheim mod bug
+description: Tell Chazman what went wrong and how to repeat it.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search for an existing report first. Use a spare character and a world copy for risky tests. Never upload a character, world, webhook URL, or unredacted server log.
+  - type: dropdown
+    id: mod
+    attributes:
+      label: Affected mod
+      description: Choose the primary mod. List other mods under Versions.
+      options:
+        - RunicAgriculture
+        - RunicAwareness
+        - RunicBuildCamera
+        - RunicCharacterVault
+        - RunicClock
+        - RunicCrafting
+        - RunicDisplayStands
+        - RunicExploration
+        - RunicInteraction
+        - RunicInventory
+        - RunicModClientSuite
+        - RunicModServerSuite
+        - RunicModSuite
+        - RunicPortals
+        - RunicPrecisionBuildTool
+        - RunicProduction
+        - RunicSafety
+        - RunicSentinel
+        - RunicSentinelClient
+        - RunicSentinelServer
+        - RunicSigns
+        - RunicStorage
+        - RunicVelocity
+        - RunicWorldEngine
+        - ArcaneDecor_WaterGardens
+        - ArcaneDecor_WaterGardens_KoiFish
+        - ArcaneNaturalWaters
+        - Other or multiple
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Include Valheim, BepInEx, mod version on each machine, OS and any interacting mods.
+    validations:
+      required: true
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session
+      options:
+        - Solo
+        - Host
+        - Joined client
+        - Dedicated server
+        - Startup or other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: What did you do before it happened? Mention frequency and whether it persists after reconnecting.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed behavior
+      description: Describe both. Include any effect on items, unlocks, world terrain or other players.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Optional evidence
+      description: A screenshot or a short redacted log excerpt helps. Remove addresses, account IDs, tokens, names and local paths.
