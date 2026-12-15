@@ -1,0 +1,180 @@
+name: Discord issue alerts
+on:
+  issues:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      destination:
+        description: Send a test notification to this mod channel
+        required: true
+        default: Fallback
+        type: choice
+        options:
+          - Fallback
+          - RunicAgriculture
+          - RunicAwareness
+          - RunicBuildCamera
+          - RunicCharacterVault
+          - RunicClock
+          - RunicCrafting
+          - RunicDisplayStands
+          - RunicExploration
+          - RunicInteraction
+          - RunicInventory
+          - RunicModClientSuite
+          - RunicModServerSuite
+          - RunicModSuite
+          - RunicPortals
+          - RunicPrecisionBuildTool
+          - RunicProduction
+          - RunicSafety
+          - RunicSentinel
+          - RunicSentinelClient
+          - RunicSentinelServer
+          - RunicSigns
+          - RunicStorage
+          - RunicVelocity
+          - RunicWorldEngine
+          - ArcaneDecor_WaterGardens
+          - ArcaneDecor_WaterGardens_KoiFish
+          - ArcaneNaturalWaters
+permissions: {}
+jobs:
+  alert:
+    if: >-
+      github.repository == 'ChazmanMods/ValheimMods' &&
+      github.ref == 'refs/heads/main' &&
+      !github.event.issue.pull_request &&
+      github.event.sender.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Resolve a fixed channel from the issue
+        id: route
+        shell: python
+        run: |
+          import json, os, re
+          from pathlib import Path
+          mods = "RunicAgriculture RunicAwareness RunicBuildCamera RunicCharacterVault RunicClock RunicCrafting RunicDisplayStands RunicExploration RunicInteraction RunicInventory RunicModClientSuite RunicModServerSuite RunicModSuite RunicPortals RunicPrecisionBuildTool RunicProduction RunicSafety RunicSentinel RunicSentinelClient RunicSentinelServer RunicSigns RunicStorage RunicVelocity RunicWorldEngine ArcaneDecor_WaterGardens ArcaneDecor_WaterGardens_KoiFish ArcaneNaturalWaters".split()
+          # Only these fixed identifiers can be used to look up secrets.
+          def key(s):
+              return re.sub('[^a-z0-9]', '', s.lower())
+          def identify(event):
+              if os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch':
+                  dest = event['inputs']['destination']
+                  if dest not in mods + ['Fallback']:
+                      raise SystemExit('Unknown test route')
+                  return dest
+              issue = event['issue']
+              labels = [l['name'] for l in issue.get('labels', [])]
+              tagged = {m for m in mods if any(key(l) in (key(m), 'mod'+key(m)) for l in labels)}
+              if tagged:
+                  return next(iter(tagged)) if len(tagged) == 1 else 'Fallback'
+              body = (issue.get('body') or '').replace('\r', '')
+              match = re.search(r'^### Affected mod[ \t]*\n\s*([^\n]+)', body, re.M)
+              if match:
+                  val = match[1].strip()
+                  return val if val in mods else 'Fallback'
+              # Legacy titles lack a mod name or use a short name.
+              legacy = {1:'RunicModSuite', 2:'RunicProduction', 4:'RunicPortals',
+                        5:'RunicPortals', 6:'RunicPortals', 7:'RunicPortals',
+                        8:'ArcaneDecor_WaterGardens', 9:'RunicStorage',
+                        10:'ArcaneDecor_WaterGardens', 11:'RunicProduction', 12:'RunicCharacterVault'}
+              if issue['number'] in legacy:
+                  return legacy[issue['number']]
+              title = issue.get('title') or ''
+              aliases = {'RunicBuildCamera':['BuildCamera'], 'RunicPortals':['RunicPortal'],
+                         'ArcaneDecor_WaterGardens':['WaterGardens','WaterGarden'],
+                         'ArcaneDecor_WaterGardens_KoiFish':['WaterGardensKoiFish','KoiFish'],
+                         'RunicCharacterVault':['CharacterVault'], 'ArcaneNaturalWaters':['NaturalWaters']}
+              def pattern(name):
+                  tokens = re.findall('[A-Z][a-z0-9]*', name)
+                  return r'(?<![a-z0-9])' + r'[ _-]*'.join(tokens) + r'(?![a-z0-9])'
+              found = set()
+              for m in sorted(mods, key=len, reverse=True):
+                  for name in [m] + aliases.get(m, []):
+                      title, count = re.subn(pattern(name), ' ', title, flags=re.I)
+                      if count:
+                          found.add(m)
+              return next(iter(found)) if len(found) == 1 else 'Fallback'
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          route = identify(event)
+          assert route in mods + ['Fallback']
+          suffix = route.replace('ArcaneDecor_', '').replace('_','').upper()
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              print('route='+route, file=f)
+              print('secret=DISCORD_'+suffix, file=f)
+      - name: Deliver to Discord
+        shell: python
+        env:
+          PRIMARY: ${{ secrets[steps.route.outputs.secret] }}
+          FALLBACK: ${{ secrets.DISCORD_FALLBACK }}
+          ROUTE: ${{ steps.route.outputs.route }}
+        run: |
+          import json, os, re, time, http.client
+          from pathlib import Path
+          e = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          route = os.environ['ROUTE']
+          event = os.environ['GITHUB_EVENT_NAME']
+          repo = 'https://github.com/ChazmanMods/ValheimMods'
+          if event == 'workflow_dispatch':
+              name, title, link = 'Connection test', 'Discord routing test', repo+'/issues'
+              actor = 'Maintainer'
+          else:
+              issue = e['issue']
+              number = int(issue['number'])
+              link = f'{repo}/issues/{number}'
+              name = 'Reopened' if e['action']=='reopened' else 'New issue'
+              if event == 'issue_comment':
+                  name = 'New comment'
+                  link += '#issuecomment-'+str(int(e['comment']['id']))
+              clean = ' '.join(''.join(c if c.isprintable() else ' ' for c in issue['title']).split())
+              title = f'#{number}  '+clean[:112]
+              actor = e['sender']['login'][:45]
+          # No comment text, logs, author-provided URLs, or role mentions.
+          def deliver(url, destination):
+              match = re.fullmatch(r'https://discord\.com/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9._-]+', url)
+              if not match:
+                  return 'invalid'
+              payload = {'allowed_mentions':{'parse':[]}, 'embeds':[{
+                  'author':{'name':name+'  /  '+route}, 'title':title, 'url':link,
+                  'color': 0x49A699 if name=='New comment' else 0xDB9448,
+                  'footer':{'text': actor+'  ·  Chazman Mods  ·  '+destination}}]}
+              data = json.dumps(payload).encode()
+              path = url[len('https://discord.com'):]+'?wait=true'
+              for attempt in range(2):
+                  conn = http.client.HTTPSConnection('discord.com', timeout=12)
+                  try:
+                      conn.request('POST', path, body=data, headers={'Content-Type':'application/json','User-Agent':'ChazmanMods-Issues/1.0'})
+                      resp = conn.getresponse()
+                      raw = resp.read()
+                      if 200 <= resp.status < 300:
+                          return 'ok'
+                      if resp.status == 429 and attempt == 0:
+                          delay = float(json.loads(raw)['retry_after'])
+                          if 0 <= delay <= 30:
+                              time.sleep(delay + 0.2)
+                              continue
+                      return 'HTTP '+str(resp.status)
+                  except Exception:
+                      # Never print exceptions containing webhook paths or response bodies.
+                      return 'uncertain'
+                  finally:
+                      conn.close()
+          primary = os.getenv('PRIMARY','').strip()
+          fallback = os.getenv('FALLBACK','').strip()
+          outcome = deliver(primary, route) if primary else 'missing'
+          if outcome == 'ok':
+              print('Delivered to '+route)
+          elif outcome == 'uncertain':
+              raise SystemExit('Delivery uncertain. Check Discord before retrying.')
+          elif fallback and primary != fallback:
+              print('::warning::'+route+' webhook '+outcome+'. Using fallback.')
+              result = deliver(fallback, 'Fallback')
+              if result != 'ok':
+                  raise SystemExit('Fallback delivery failed or uncertain. Check channel and secrets.')
+              print('Delivered to Fallback')
+          else:
+              raise SystemExit('Discord webhook '+outcome+'. Check DISCORD_FALLBACK and the mod secret.')
