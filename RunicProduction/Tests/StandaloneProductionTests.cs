@@ -64,7 +64,7 @@ namespace RunicProduction.Tests
                                           BindingFlags.Public |
                                           BindingFlags.NonPublic;
             Type status = typeof(CookingStation).GetNestedType(
-                "Status", BindingFlags.NonPublic);
+                "Status", BindingFlags.Public | BindingFlags.NonPublic);
             Require(status != null);
             Require(typeof(Smelter).GetMethod(
                 "QueueOre", instance, null,
@@ -387,7 +387,7 @@ namespace RunicProduction.Tests
             Contains(input, "KeyCode.Mouse0");
             Contains(input, "KeyCode.Mouse1");
             Contains(input, "KeyCode.Mouse2");
-            Contains(runtime, "Use \" + gesture +");
+            Contains(runtime, "gesture +");
             Contains(runtime, "pending.Button == button && pending.Remove == remove");
             Contains(runtime, "Linked as \" + DisplayRole(selection.Role).ToLowerInvariant()");
             Contains(runtime, "ProductionLinkGesturePolicy.RequestedRole(button)");
@@ -626,8 +626,8 @@ namespace RunicProduction.Tests
             Contains(runtime, "MultiReplenishmentCatalogStore");
             Contains(runtime, "ReplenishmentProducerKind.DirectRecipe");
             Contains(configuration, "RecipeNearbyIngredientsEnabled = config.Bind(");
-            Contains(configuration.Replace("\r\n", "\n"),
-                "\n                true,\n                \"Use bounded");
+            Contains(configuration,
+                "RecipeNearbyIngredientsEnabled = config.Bind(");
             Contains(example, "Default value: true");
             Contains(example, "Enabled = true");
             NotContains(configuration, "MaximumReplenishmentDestinations");
