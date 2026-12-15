@@ -16,6 +16,7 @@ namespace RunicWorldEngine.Tests
         {
             var tests = new (string Name, Action Run)[]
             {
+                ("capacity startup checks method bodies without a version allowlist", CapacityVersionsAreExact),
                 ("byte rates seed, wrap and reject resets", ByteRatesAreSafe),
                 ("independent payload meters count both directions without resetting game statistics", PayloadMetersAreIndependent),
                 ("send-window pressure respects transport estimates and unavailable data", SendWindowEstimatesAreSafe),
@@ -62,6 +63,17 @@ namespace RunicWorldEngine.Tests
             }
             Console.WriteLine($"{tests.Length - failed}/{tests.Length} tests passed.");
             return failed == 0 ? 0 : 1;
+        }
+
+        private static void CapacityVersionsAreExact()
+        {
+            using AssemblyDefinition plugin = AssemblyDefinition.ReadAssembly(BuiltPlugin());
+            var initialize = plugin.MainModule.Types.Single(t => t.Name == "CapacityRuntime")
+                .Methods.Single(m => m.Name == "Initialize");
+            var calls = initialize.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().ToArray();
+            True(!calls.Any(m => m.Name == "ValidateGameVersion" || m.Name == "get_CurrentVersion"));
+            True(calls.Any(m => m.DeclaringType.Name == "CapacityAudit" && m.Name == "Validate"));
+            True(calls.Any(m => m.DeclaringType.Name == "CapacityAudit" && m.Name == "MethodCode"));
         }
 
         private static void ObservatoryRatesAreIntervals()
@@ -204,7 +216,7 @@ namespace RunicWorldEngine.Tests
         private static void ReleaseSurfaceIsAligned()
         {
             string plugin = Read("RunicWorldEngine", "Plugin.cs");
-            Contains(plugin, "public const string Version = \"1.2.0\"");
+            Contains(plugin, "public const string Version = \"1.2.2\"");
             string project = Read("RunicWorldEngine", "RunicWorldEngine.csproj");
             False(project.Contains("ProjectReference", StringComparison.Ordinal));
             False(project.Contains("BoundedOwnershipRegistry", StringComparison.Ordinal));
@@ -212,13 +224,13 @@ namespace RunicWorldEngine.Tests
 
             using JsonDocument manifest = JsonDocument.Parse(Read("RunicWorldEngine", "manifest.json"));
             Equal("RunicWorldEngine", manifest.RootElement.GetProperty("name").GetString());
-            Equal("1.2.0", manifest.RootElement.GetProperty("version_number").GetString());
+            Equal("1.2.2", manifest.RootElement.GetProperty("version_number").GetString());
             string[] dependencies = manifest.RootElement.GetProperty("dependencies")
                 .EnumerateArray().Select(value => value.GetString()).ToArray();
             Sequence(new[] { "denikson-BepInExPack_Valheim-5.4.2350" }, dependencies);
 
             using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(BuiltPlugin());
-            Equal(new Version(1, 2, 0, 0), assembly.Name.Version);
+            Equal(new Version(1, 2, 2, 0), assembly.Name.Version);
             False(assembly.MainModule.AssemblyReferences.Any(reference =>
                 reference.Name.StartsWith("Runic", StringComparison.OrdinalIgnoreCase)));
             False(assembly.MainModule.Types.Any(type =>

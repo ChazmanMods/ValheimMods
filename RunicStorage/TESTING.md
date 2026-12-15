@@ -1,5 +1,14 @@
 # Runic Storage verification
 
+## Quick Stack-only slot exclusions - 1.2.5
+
+- Storage suite: 54/54 passed. Inventory integration suite: 168/168 passed, including the
+  actual Storage protection adapter retaining excluded ammunition for Quick Stack while the
+  general capture permits it. Active-provider errors still reject the action.
+- Live acceptance remains: pair with RunicInventory 1.1.6, mark a backpack cell, and verify
+  Alt+Q keeps its contents while Alt+A, Restock, and consolidation ignore the cell exclusion.
+  Existing hotbar, equipped, quest, reserved-row, ownership, and capacity rules still apply.
+
 ## Quick Stack regression - 1.2.4
 
 - The supplied 2026-09-14 game log contains eight Storage exceptions with "The source stack changed before publication", including one immediately after a successful Wood x50 transfer.
@@ -139,3 +148,20 @@ The ZIP is prepared locally; no live profile, world, or Thunderstore listing was
   combine Ores/Metal Bars with Only from biome; verify Never accept and Always accept exceptions;
   reopen existing 1.1.0 chests and verify memory, labels, and colors remain intact.
 - No live deployment or publication performed.
+
+## Modular features and UI visibility
+
+- Start with the Quick Stack-only example and Seneal_UI enabled. Alt+Q must transfer
+  matching items; disabled actions must leave both inventories unchanged.
+- Bind a disabled action to Alt+Q too: it must not steal Quick Stack's priority.
+- With a controller, disabled Storage chords must remain available to vanilla/other mods,
+  including while an enabled Storage chord owns a modifier session.
+- Disable Quick Stack during its first-use discovery retry: no delayed transfer may occur.
+- Toggle every action off/on in Configuration Manager; verify input registration refreshes.
+- Hide only the rules button: saved chest rules still route Quick Stack. Disable ChestRules:
+  routing uses matching contents, no memory is learned, and saved metadata remains intact.
+- Toggle HideOverlay with Search/rules open and highlights visible: panels close, cursor
+  control returns, and highlights disappear. Alt+Q still works. Labels hide on their next
+  refresh (within 0.75 seconds). Restore visibility and check labels/hover/button return.
+- Independently hide labels, hover contents, and startup reminder. Confirm another mod's
+  controls are unaffected. Transfer result messages remain intentionally visible.

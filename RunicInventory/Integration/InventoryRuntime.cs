@@ -92,7 +92,8 @@ namespace RunicInventory.Integration
         private bool _disposed;
         private float _nextMessageTime;
         private readonly Rect[] _roleSlotRects = new Rect[TopologyLayout.RequiredWidth];
-        private static string[] RoleLabels => new[] { global::Runic.Localization.RunicText.Get("text_a47fdf6415fc"), global::Runic.Localization.RunicText.Get("text_378d83808237"), global::Runic.Localization.RunicText.Get("text_38557594d0fc"), global::Runic.Localization.RunicText.Get("text_4f646b9c50e7"), global::Runic.Localization.RunicText.Get("text_9450d833fa77"), global::Runic.Localization.RunicText.Get("text_e7f59d22563b"), global::Runic.Localization.RunicText.Get("text_cb419c95c437"), global::Runic.Localization.RunicText.Get("text_6cdf4136acbe") };
+        private static readonly string[] RoleLabels =
+            { "Helmet", "Chest", "Legs", "Cape", "Utility", "Quick 1", "Quick 2", "Quick 3" };
 
         internal InventoryRuntime(bool batch)
         {
@@ -473,9 +474,9 @@ namespace RunicInventory.Integration
             {
                 if (rollbackFailure != null)
                     Diagnostics.Error(rollbackFailure,
-                        global::Runic.Localization.RunicText.Get("text_55673643a6fd"));
+                        "Native pocket resize restored item positions but metadata rollback faulted.");
                 Diagnostics.Error(failure ?? new InvalidOperationException("Native resize did not commit."),
-                    global::Runic.Localization.RunicText.Get("text_01ecc2ad025a"));
+                    "Native pocket resize migration rolled back.");
                 FailClosed("topology.native-resize-migration-failed");
                 return;
             }
@@ -820,7 +821,7 @@ namespace RunicInventory.Integration
             if (_disposed || item == null) return true;
             if (!AllowPositionedAddition(destination, item, destinationPosition.x, destinationPosition.y, false))
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_85d7e5ec9075"));
+                Notify("Runic Inventory: that slot accepts only its labeled equipment or quick-use item type.");
                 return false;
             }
             // A swap must validate the item moving back into the source role as well.
@@ -833,7 +834,7 @@ namespace RunicInventory.Integration
             if (_layout.TryRoleAt(destinationPosition.x, destinationPosition.y, out InventoryRoleKind targetRole) &&
                 !TopologyLayout.Accepts(targetRole, ValheimContracts.Category(item)))
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_c11aec5c0c55") + RoleLabel(targetRole) + ".");
+                Notify("Runic Inventory: that item does not belong in " + RoleLabel(targetRole) + ".");
                 return false;
             }
             if (ReferenceEquals(source, _inventory) && item.m_equipped &&
@@ -841,7 +842,7 @@ namespace RunicInventory.Integration
                 IsEquipmentRole(sourceRole) &&
                 (destinationPosition.x != item.m_gridPos.x || destinationPosition.y != item.m_gridPos.y))
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_4b555b9e2ec0"));
+                Notify("Runic Inventory: unequip that item before moving it out of its equipment role.");
                 return false;
             }
             return amount > 0;
@@ -874,7 +875,7 @@ namespace RunicInventory.Integration
             ItemDrop.ItemData item = _inventory.GetItemAt(position.x, position.y);
             if (item == null || item.m_equipped || !TopologyLayout.Accepts(role, ValheimContracts.Category(item))) return;
             try { _player.EquipItem(item, true); }
-            catch (Exception exception) { Diagnostics.Error(exception, global::Runic.Localization.RunicText.Get("text_58951e078f4e")); }
+            catch (Exception exception) { Diagnostics.Error(exception, "Equipment role could not invoke vanilla EquipItem; the carried item remains intact."); }
         }
 
         internal bool AllowSelectedAction(InventoryGrid grid, ItemDrop.ItemData item, InventoryGrid.Modifier modifier)
@@ -1000,12 +1001,12 @@ namespace RunicInventory.Integration
                 Math.Max(0f, _player.GetMaxCarryWeight()),
                 filtered);
             string suffix;
-            if (decision.Filtered) suffix = global::Runic.Localization.RunicText.Get("text_e8444b07c486");
+            if (decision.Filtered) suffix = "\nRunic pickup: filtered; quest items always remain allowed.";
             else if (decision.OverflowItems > 0)
-                suffix = global::Runic.Localization.RunicText.Get("text_effb4e47a8df") + decision.OverflowItems + global::Runic.Localization.RunicText.Get("text_a81ae5f90c4b");
+                suffix = "\nRunic pickup: " + decision.OverflowItems + " item(s) would overflow available safe slots.";
             else if (decision.Encumbered)
-                suffix = global::Runic.Localization.RunicText.Get("text_2aecfc52d05b") + decision.ResultingWeight.ToString("0.#") + ").";
-            else suffix = global::Runic.Localization.RunicText.Get("text_25000d44464f") + decision.ResultingWeight.ToString("0.#") + ".";
+                suffix = "\nRunic pickup: fits, but would encumber you (" + decision.ResultingWeight.ToString("0.#") + ").";
+            else suffix = "\nRunic pickup: fits; projected weight " + decision.ResultingWeight.ToString("0.#") + ".";
             if (suffix.Length <= 192 && hoverText.Length + suffix.Length <= 8384) hoverText += suffix;
         }
 
@@ -1043,7 +1044,7 @@ namespace RunicInventory.Integration
         internal bool ShouldBlockStorageAction(string methodName)
         {
             if (!TopologyActive) return false;
-            Notify(global::Runic.Localization.RunicText.Get("text_d87e6491dfbe") + SafeWord(methodName) + global::Runic.Localization.RunicText.Get("text_08a97ec4dde4"));
+            Notify("Runic Storage " + SafeWord(methodName) + " is paused while native special slots are active; a topology-aware peer is required.");
             return true;
         }
 
@@ -1052,7 +1053,7 @@ namespace RunicInventory.Integration
             if (!RequireAuthoritativeTopology("sort")) return;
             if (!SelectedRowPolicy.TryParse(InventoryConfig.SortRows.Value, _layout, out IReadOnlyList<int> rows, out string rowReason))
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_66ad5f8c3762") + rowReason + ").");
+                Notify("Runic Inventory: sort rows were rejected (" + rowReason + ").");
                 return;
             }
             if (HasQuiverLayout)
@@ -1064,14 +1065,14 @@ namespace RunicInventory.Integration
             if (rows.Count == 0) return;
             if (!TryEnterMutation("runic.inventory/sort", out IDisposable lease))
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_e947b7e9762a"));
+                Notify("Runic Inventory: another inventory transaction is active; sort was skipped.");
                 return;
             }
             using (lease)
             {
                 if (!InventoryEvidence.TryCaptureMutation(_inventory, out IReadOnlyList<ItemMutationEvidence> before, out string evidenceReason))
                 {
-                    Notify(global::Runic.Localization.RunicText.Get("text_0d536076df12") + evidenceReason + ").");
+                    Notify("Runic Inventory: sort proof failed (" + evidenceReason + ").");
                     return;
                 }
                 var descriptors = new List<SortItemDescriptor>(before.Count);
@@ -1082,7 +1083,7 @@ namespace RunicInventory.Integration
                     string stableName = item.m_shared?.m_name;
                     if (string.IsNullOrEmpty(stableName) || stableName.Length > 160)
                     {
-                        Notify(global::Runic.Localization.RunicText.Get("text_409ec2fab854"));
+                        Notify("Runic Inventory: an item has no bounded stable sort identity; nothing moved.");
                         return;
                     }
                     float weight;
@@ -1096,12 +1097,12 @@ namespace RunicInventory.Integration
                 if (!SafeSortPlanner.TryPlan(
                         _layout, descriptors, Array.Empty<InventorySlotCoordinate>(), rows, out SafeSortPlan plan, out string planReason))
                 {
-                    Notify(global::Runic.Localization.RunicText.Get("text_f959afde6761") + planReason + ").");
+                    Notify("Runic Inventory: sort was rejected (" + planReason + ").");
                     return;
                 }
                 if (!plan.ChangesAnything)
                 {
-                    Notify(global::Runic.Localization.RunicText.Get("text_a8abeac0b18f"));
+                    Notify("Runic Inventory: the selected safe region is already sorted.");
                     return;
                 }
                 var destinations = new Dictionary<int, Vector2i>();
@@ -1110,7 +1111,7 @@ namespace RunicInventory.Integration
                     int key = move.Source.Y * _layout.Width + move.Source.X;
                     if (!bySource.ContainsKey(key) || destinations.ContainsKey(key))
                     {
-                        Notify(global::Runic.Localization.RunicText.Get("text_d24614dc8793"));
+                        Notify("Runic Inventory: sort sources changed before commit; nothing moved.");
                         return;
                     }
                     destinations.Add(key, new Vector2i(move.Destination.X, move.Destination.Y));
@@ -1135,13 +1136,13 @@ namespace RunicInventory.Integration
                 if (!committed)
                 {
                     if (rollbackFailure != null)
-                        Diagnostics.Error(rollbackFailure, global::Runic.Localization.RunicText.Get("text_5278d11a1d51"));
+                        Diagnostics.Error(rollbackFailure, "Sort positions were restored in memory but rollback publication faulted.");
                     Diagnostics.Error(failure ?? new InvalidOperationException(verifyReason),
-                        global::Runic.Localization.RunicText.Get("text_c69a0bee9105"));
-                    Notify(global::Runic.Localization.RunicText.Get("text_bd9e08c5fc03"));
+                        "Regional sort rolled back without changing item metadata.");
+                    Notify("Runic Inventory: sort failed and every restorable original position was restored.");
                     return;
                 }
-                Notify(global::Runic.Localization.RunicText.Get("text_07a681fcd48a") + plan.MovableCount + global::Runic.Localization.RunicText.Get("text_9fff9bf5ce9a"));
+                Notify("Runic Inventory: sorted " + plan.MovableCount + " stack(s) in the selected safe region.");
             }
         }
 
@@ -1153,7 +1154,7 @@ namespace RunicInventory.Integration
                 !ValheimContracts.TryFocusedSlot(grid, out Vector2i focused) ||
                 focused.x < 0 || focused.x >= _layout.Width || focused.y < 0 || focused.y >= _layout.Height)
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_b4a014f2abff"));
+                Notify("Runic Inventory: focus a player inventory slot before toggling its lock.");
                 return;
             }
             ToggleLockAt(focused);
@@ -1172,7 +1173,7 @@ namespace RunicInventory.Integration
                 focused.x < 0 || focused.x >= _layout.Width ||
                 focused.y < 0 || focused.y >= _layout.Height)
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_4c6c9dbe2fef"));
+                Notify("Runic Inventory: point at a player inventory slot before toggling its lock.");
                 return true;
             }
             ToggleLockAt(focused);
@@ -1183,7 +1184,7 @@ namespace RunicInventory.Integration
         {
             if (!TryEnterMutation("runic.inventory/lock-metadata", out IDisposable lease))
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_5175ccb04ee8"));
+                Notify("Runic Inventory: another inventory transaction is active; the lock was unchanged.");
                 return;
             }
             using (lease)
@@ -1202,13 +1203,13 @@ namespace RunicInventory.Integration
                 bool decoded = written && TopologyPersistenceCodec.TryDecode(payload, out next, out decodeReason);
                 if (!encoded || !written || !decoded)
                 {
-                    Notify(global::Runic.Localization.RunicText.Get("text_0d0b511fa017") + FirstFailure(encodeReason, writeReason, decodeReason) + ").");
+                    Notify("Runic Inventory: lock change was rejected (" + FirstFailure(encodeReason, writeReason, decodeReason) + ").");
                     return;
                 }
                 _persisted = next;
                 RebuildCache("lock-changed");
-                Notify(global::Runic.Localization.RunicText.Get("text_23dc58e96fbe") + (focused.x + 1) + "," + (focused.y + 1) +
-                       (wasLocked ? global::Runic.Localization.RunicText.Get("text_926556e761fa") : global::Runic.Localization.RunicText.Get("text_10cf9624edf8")));
+                Notify("Runic Inventory: slot " + (focused.x + 1) + "," + (focused.y + 1) +
+                       (wasLocked ? " unlocked." : " locked; excluded from Quick Stack only."));
             }
         }
 
@@ -1230,14 +1231,14 @@ namespace RunicInventory.Integration
             if (!RequireAuthoritativeTopology("quick-slot")) return;
             if (source == "keyboard" && BetterArcheryCompatibility.QuiverShortcutDown())
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_98df153d1369"));
+                Notify("Runic Inventory: this shortcut selects quiver ammunition. Choose different Quick 1-3 keys to use both features.");
                 return;
             }
             InventorySlotCoordinate coordinate = _layout.Coordinate(role);
             ItemDrop.ItemData item = _inventory.GetItemAt(coordinate.X, coordinate.Y);
             if (item == null)
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_56af4399f0be") + RoleLabel(role) + global::Runic.Localization.RunicText.Get("text_133cb544e6bd"));
+                Notify("Runic Inventory: " + RoleLabel(role) + " is empty.");
                 return;
             }
             // A retained quick-slot item remains usable; locking protects its position
@@ -1245,12 +1246,12 @@ namespace RunicInventory.Integration
             if (!TopologyLayout.Accepts(role, ValheimContracts.Category(item)))
             {
                 FailClosed("topology.quick-role-invalid");
-                Notify(global::Runic.Localization.RunicText.Get("text_6b140ae2b923"));
+                Notify("Runic Inventory: the quick-slot topology changed; no item was used.");
                 return;
             }
             if (!TryEnterMutation("runic.inventory/quick-use", out IDisposable lease))
             {
-                Notify(global::Runic.Localization.RunicText.Get("text_6700b22b6213"));
+                Notify("Runic Inventory: another inventory transaction is active; no item was used.");
                 return;
             }
             using (lease)
@@ -1258,8 +1259,8 @@ namespace RunicInventory.Integration
                 try { _player.UseItem(_inventory, item, false); }
                 catch (Exception exception)
                 {
-                    Diagnostics.Error(exception, global::Runic.Localization.RunicText.Get("text_e9f4c6370b6c"));
-                    Notify(global::Runic.Localization.RunicText.Get("text_1a6c98e8e6a3"));
+                    Diagnostics.Error(exception, "Vanilla quick-slot UseItem faulted; no synthetic consumption was attempted.");
+                    Notify("Runic Inventory: Valheim rejected that manual use.");
                 }
             }
         }
@@ -1324,9 +1325,9 @@ namespace RunicInventory.Integration
                 }
                 _disableCleanupPending = false;
                 FailClosed(rowReason);
-                Notify(global::Runic.Localization.RunicText.Get("text_56af4399f0be") + (rowReason == "extra-row.clear-space-before-shrinking"
-                    ? global::Runic.Localization.RunicText.Get("text_f327d0c36de2")
-                    : global::Runic.Localization.RunicText.Get("text_4cd951287d4b") + rowReason + global::Runic.Localization.RunicText.Get("text_60ac6e1927b5")));
+                Notify("Runic Inventory: " + (rowReason == "extra-row.clear-space-before-shrinking"
+                    ? "there is no room to move the extra-row items. Free normal inventory slots first."
+                    : "equipment row could not be prepared (" + rowReason + "). No items were removed."));
                 return;
             }
             if (!(InventoryConfig.Enabled?.Value ?? false))
@@ -1450,7 +1451,7 @@ namespace RunicInventory.Integration
             try { RebuildCache("inventory-changed", verifySerialization: false); }
             catch (Exception exception)
             {
-                Diagnostics.Error(exception, global::Runic.Localization.RunicText.Get("text_b707f68943a7"));
+                Diagnostics.Error(exception, "Inventory change cache rebuild failed closed.");
                 FailClosed("cache.rebuild-failed");
             }
         }
@@ -1629,11 +1630,11 @@ namespace RunicInventory.Integration
             bool serializationAttempted)
         {
             var text = new StringBuilder(768)
-                .Append(global::Runic.Localization.RunicText.Get("text_4a2f106841b7")).Append(_mode).Append("\n")
-                .Append(global::Runic.Localization.RunicText.Get("text_4889951f6134")).Append(_reasonCode).Append(global::Runic.Localization.RunicText.Get("text_4c407a8d53bd"))
-                .Append(_layout?.Height ?? 0).Append(global::Runic.Localization.RunicText.Get("text_662112dc08fc"))
-                .Append(serializationVerified ? "verified" : serializationAttempted ? "FAILED" : global::Runic.Localization.RunicText.Get("text_04584a73d800"))
-                .Append(global::Runic.Localization.RunicText.Get("text_46d66aa0ca70"));
+                .Append("Runic Inventory — ").Append(_mode).Append("\n")
+                .Append("Status: ").Append(_reasonCode).Append(" | native 8×")
+                .Append(_layout?.Height ?? 0).Append(" | save proof ")
+                .Append(serializationVerified ? "verified" : serializationAttempted ? "FAILED" : "pending API capture")
+                .Append("\nBottom row: ");
             for (int index = 0; index < roles.Count; index++)
             {
                 InventoryRoleSnapshot role = roles[index];
@@ -1643,7 +1644,7 @@ namespace RunicInventory.Integration
                 else text.Append(SafePrefab(role.PrefabId)).Append('×').Append(role.Stack);
                 if (role.Locked) text.Append("[LOCK]");
             }
-            text.Append(global::Runic.Localization.RunicText.Get("text_2c4c453cc2f5"));
+            text.Append("\nLocks: ");
             if (lockedSlots.Count == 0) text.Append("none");
             else
             {
@@ -1655,15 +1656,15 @@ namespace RunicInventory.Integration
                 }
                 if (shown < lockedSlots.Count) text.Append(" +").Append(lockedSlots.Count - shown);
             }
-            text.Append(global::Runic.Localization.RunicText.Get("text_62ad4976e7b3"))
-                .Append(global::Runic.Localization.RunicText.Get("text_25c3792eefcd"));
+            text.Append("\nKeyboard: Alt+1/2/3 use | Alt+I sort | focus slot then Alt+L lock")
+                .Append("\nController: validated ModifierAction chords only. Dedicated clients use their owning local Player.");
             _statusText = text.Length <= 1024 ? text.ToString() : text.ToString(0, 1024);
         }
 
         private void RebuildStatusOnly()
         {
-            _statusText = global::Runic.Localization.RunicText.Get("text_4a2f106841b7") + _mode + global::Runic.Localization.RunicText.Get("text_ed0deb5e2b51") + _reasonCode +
-                          global::Runic.Localization.RunicText.Get("text_8e4d2ed73064") +
+            _statusText = "Runic Inventory — " + _mode + "\nStatus: " + _reasonCode +
+                          "\nNo Runic item mutation is authorized. Native Valheim inventory behavior remains available." +
                           CompatibilityRemedy();
         }
 
@@ -1679,8 +1680,8 @@ namespace RunicInventory.Integration
                         InventorySlotCoordinate coordinate = _layout.Coordinate(role);
                         ItemDrop.ItemData item = _inventory.GetItemAt(coordinate.X, coordinate.Y);
                         if (item == null || TopologyLayout.Accepts(role, ValheimContracts.Category(item))) continue;
-                        return global::Runic.Localization.RunicText.Get("text_d86df8c13ced") + SafePrefab(ValheimContracts.PrefabId(item)) + global::Runic.Localization.RunicText.Get("text_b68a72950bec") +
-                               (coordinate.X + 1) + " (" + RoleLabel(role) + global::Runic.Localization.RunicText.Get("text_4ceb4cbd4a4c");
+                        return "\nMove " + SafePrefab(ValheimContracts.PrefabId(item)) + " out of bottom slot " +
+                               (coordinate.X + 1) + " (" + RoleLabel(role) + "). The row reactivates automatically when valid.";
                     }
                 }
                 else if (_reasonCode == "topology.equipped-item-outside-role")
@@ -1694,16 +1695,16 @@ namespace RunicInventory.Integration
                             continue;
                         InventorySlotCoordinate coordinate = _layout.Coordinate(role);
                         if (item.m_gridPos.x == coordinate.X && item.m_gridPos.y == coordinate.Y) continue;
-                        return global::Runic.Localization.RunicText.Get("text_fcbbf5b37adc") + SafePrefab(ValheimContracts.PrefabId(item)) +
-                               global::Runic.Localization.RunicText.Get("text_d36c0df08fcc") + (coordinate.X + 1) + " (" + RoleLabel(role) +
-                               global::Runic.Localization.RunicText.Get("text_4ceb4cbd4a4c");
+                        return "\nUnequip " + SafePrefab(ValheimContracts.PrefabId(item)) +
+                               "; its canonical role is bottom slot " + (coordinate.X + 1) + " (" + RoleLabel(role) +
+                               "). The row reactivates automatically when valid.";
                     }
                 }
                 return string.Empty;
             }
             catch (Exception)
             {
-                return global::Runic.Localization.RunicText.Get("text_e1dc70345a12");
+                return "\nClear incompatible bottom-row items or unequip out-of-role equipment; the row reactivates when valid.";
             }
         }
 
@@ -1763,7 +1764,7 @@ namespace RunicInventory.Integration
             if (!TryEnterMutation("runic.inventory/equipment-relocate", out IDisposable lease))
             {
                 FailClosed("equipment.relocation-transaction-busy");
-                Notify(global::Runic.Localization.RunicText.Get("text_99fc4cf22b01"));
+                Notify("Runic Inventory: equipment relocation conflicted with another transaction; special roles are paused.");
                 return;
             }
             using (lease)
@@ -1795,8 +1796,8 @@ namespace RunicInventory.Integration
                 if (!committed)
                 {
                     if (rollbackFailure != null)
-                        Diagnostics.Error(rollbackFailure, global::Runic.Localization.RunicText.Get("text_1b35619f99ac"));
-                    Diagnostics.Error(failure ?? new InvalidOperationException(verifyReason), global::Runic.Localization.RunicText.Get("text_13bc0af327e4"));
+                        Diagnostics.Error(rollbackFailure, "Equipment positions were restored in memory but rollback publication faulted.");
+                    Diagnostics.Error(failure ?? new InvalidOperationException(verifyReason), "Equipment position relocation rolled back.");
                     FailClosed("equipment.relocation-failed");
                 }
             }
@@ -1805,7 +1806,7 @@ namespace RunicInventory.Integration
         private bool RequireAuthoritativeTopology(string action)
         {
             if (TopologyActive && _mode == InventoryAuthorityMode.AuthoritativeLocal && IsAuthoritativeLocal(_player)) return true;
-            Notify(global::Runic.Localization.RunicText.Get("text_56af4399f0be") + SafeWord(action) + global::Runic.Localization.RunicText.Get("text_87bfc86d7ae3") + _mode + ".");
+            Notify("Runic Inventory: " + SafeWord(action) + " requires the owning local player; mode is " + _mode + ".");
             return false;
         }
 
@@ -1830,7 +1831,7 @@ namespace RunicInventory.Integration
         private bool RequireLockState()
         {
             if (CanEnforceLocks()) return true;
-            Notify(global::Runic.Localization.RunicText.Get("text_34ccf89a0796") + _reasonCode + ").");
+            Notify("Runic Inventory: slot locks are unavailable (" + _reasonCode + ").");
             return false;
         }
 
@@ -2052,9 +2053,9 @@ namespace RunicInventory.Integration
         }
 
         private static string RoleLabel(InventoryRoleKind role) =>
-            role == InventoryRoleKind.Quick1 ? global::Runic.Localization.RunicText.Get("text_ae4a9523d28b") :
-            role == InventoryRoleKind.Quick2 ? global::Runic.Localization.RunicText.Get("text_76aec4e1a9eb") :
-            role == InventoryRoleKind.Quick3 ? global::Runic.Localization.RunicText.Get("text_6f57cc02e4ce") : role.ToString().ToLowerInvariant() + global::Runic.Localization.RunicText.Get("text_cb85b4fe7897");
+            role == InventoryRoleKind.Quick1 ? "quick slot 1" :
+            role == InventoryRoleKind.Quick2 ? "quick slot 2" :
+            role == InventoryRoleKind.Quick3 ? "quick slot 3" : role.ToString().ToLowerInvariant() + " equipment";
 
         private static string RoleShort(InventoryRoleKind role) =>
             role == InventoryRoleKind.Quick1 ? "Q1" :

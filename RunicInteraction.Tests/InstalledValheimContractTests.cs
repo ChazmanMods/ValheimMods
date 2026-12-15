@@ -15,7 +15,7 @@ namespace RunicInteraction.Tests
 
         internal static void Register()
         {
-            TestRunner.Run("installed Valheim version is exactly 1.0.12", InstalledVersionIsExact);
+            TestRunner.Run("installed Valheim version is exactly 1.0.15", InstalledVersionIsExact);
             TestRunner.Run("bounded controller modifiers are installed and distinct from JoyUse in every layout", ControllerModifierPathIsDistinct);
             TestRunner.Run("Player hold interactions retain vanilla 0.2 second cadence", PlayerHoldCadenceIsVanilla);
             TestRunner.Run("Switch retains its own positive-interval validation", SwitchRetainsIntervalGate);
@@ -39,7 +39,7 @@ namespace RunicInteraction.Tests
             TestAssert.NotNull(property, "Version.CurrentVersion is missing.");
             TestAssert.Equal(ValheimAccess.AuditedGameVersion,
                 property.GetValue(null)?.ToString());
-            ValheimAccess.ValidateGameVersion(versionType);
+            TestAssert.True(ValheimAccess.Initialize(out string problem), problem);
         }
 
         private static void ControllerModifierPathIsDistinct()

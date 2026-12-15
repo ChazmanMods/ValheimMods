@@ -9,7 +9,7 @@ using ItemData = ItemDrop.ItemData;
 
 namespace RunicStorage.Runtime;
 
-internal sealed partial class StorageActions
+internal sealed class StorageActions
 {
 	private static readonly FieldInfo CurrentContainerField = AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
 
@@ -21,9 +21,9 @@ internal sealed partial class StorageActions
 
 	private readonly ContainerIndex _index;
 	private readonly StorageSearchPanel _searchPanel;
-
-	private Inventory _singleStackInventory;
-	private ItemData _singleStackItem;
+	private bool _quickStackRetryPending;
+	private int _quickStackDiscoveryRetries;
+	private float _nextQuickStackRetryAt;
 
 	internal StorageActions(ContainerIndex index, StorageSearchPanel searchPanel)
 	{
@@ -33,29 +33,183 @@ internal sealed partial class StorageActions
 
 	internal void QuickStack()
 	{
-		ClearQuickStackSelection();
-		NativeQuickStack();
+        if (!PluginConfig.IsActionEnabled(StorageActionKind.QuickStack)) return;
+		CancelQuickStackRetry();
+		ExecuteQuickStack();
 	}
 
-	internal void QuickStackSingle(Inventory inventory, ItemData item)
+	internal void TickDeferredActions(StorageRouteContext context)
 	{
-		ClearQuickStackSelection();
-		if (inventory == null || item == null) return;
-		_singleStackInventory = inventory;
-		_singleStackItem = item;
-		NativeQuickStack();
+		if (!_quickStackRetryPending || Time.realtimeSinceStartup < _nextQuickStackRetryAt)
+			return;
+
+		StorageRouteDecision decision = StorageActionRouter.Route(
+			new StorageActionRequest(StorageActionKind.QuickStack, StorageInputOrigin.Keyboard),
+			context);
+		if (decision.Outcome != StorageRouteOutcome.Execute)
+		{
+			CancelQuickStackRetry();
+			return;
+		}
+
+		_quickStackRetryPending = false;
+		ExecuteQuickStack();
 	}
 
-	private void ClearQuickStackSelection()
+	private void ExecuteQuickStack()
 	{
+        if (!PluginConfig.IsActionEnabled(StorageActionKind.QuickStack)) { CancelQuickStackRetry(); return; }
+        if (!TryBeginMutation("Quick Stack", out var player, out var mutationLease))
+		{
+			CancelQuickStackRetry();
+			return;
+		}
+		using (mutationLease)
+		{
+			Inventory inventory = ((Humanoid)player).GetInventory();
+			IReadOnlyList<Container> readOnlyList = Nearby(
+				player, requireWritable: true, "quick-stack", out NearbyDiscoveryObservation discovery);
+			if (readOnlyList.Count == 0 && FirstUseDiscoveryRetryPolicy.ShouldRetry(
+					_quickStackDiscoveryRetries,
+					discovery.LoadedContainers,
+					discovery.LoadedContainersInRange,
+					discovery.IndexedContainers) || readOnlyList.Count == 0 &&
+                discovery.UnavailableContainers > 0 && _quickStackDiscoveryRetries < FirstUseDiscoveryRetryPolicy.MaximumRetries)
+			{
+				_quickStackDiscoveryRetries++;
+				_quickStackRetryPending = true;
+				_nextQuickStackRetryAt = Time.realtimeSinceStartup +
+					FirstUseDiscoveryRetryPolicy.RetryDelaySeconds;
+				LogAction("quick-stack", "discovery.pending",
+					$"retry={_quickStackDiscoveryRetries}/{FirstUseDiscoveryRetryPolicy.MaximumRetries} " +
+					$"loaded={discovery.LoadedContainers} inRange={discovery.LoadedContainersInRange} indexed=0");
+				return;
+			}
+			CancelQuickStackRetry();
+			int num = 0;
+			int num2 = 0;
+			int num3 = 0;
+			int num4 = 0;
+			int num5 = 0;
+			int num6 = 0;
+			int num7 = 0;
+			int num8 = 0;
+            StorageMoveFailure moveFailure = StorageMoveFailure.None;
+			Dictionary<Container, Inventory> dictionary = new Dictionary<Container, Inventory>();
+			var chestRules = new Dictionary<Container, ChestRules>();
+			HashSet<Container> hashSet = new HashSet<Container>();
+			List<ItemData> list = new List<ItemData>(inventory.GetAllItems());
+			list.Sort(CompareGridPosition);
+			if (!StorageItemProtection.TryCapture(list, out var snapshot, out var failureCode, quickStack: true))
+			{
+				Message(player, "Runic Storage: carried-item protection could not be proven; Quick Stack changed nothing.");
+				LogAction("quick-stack", failureCode, $"stacks={list.Count} moved=0");
+				return;
+			}
+			int num9 = 0;
+			for (int i = 0; i < list.Count; i++)
+			{
+				ItemData val = list[i];
+				StorageProtectionState storageProtectionState = snapshot.StateAt(i);
+				if (IsProtected(player, val, storageProtectionState))
+				{
+					num4++;
+					if (storageProtectionState == StorageProtectionState.Locked)
+					{
+						num9++;
+					}
+					if (val != null && (val.m_equipped || ((Humanoid)player).IsItemEquiped(val)))
+					{
+						num6++;
+					}
+					else if (val != null && PluginConfig.ProtectHotbar.Value && val.m_gridPos.y == 0)
+					{
+						num5++;
+					}
+					continue;
+				}
+				string text = ValheimContainerIdentity.ResourceId(val);
+				if (text.Length == 0)
+				{
+					continue;
+				}
+				num3++;
+				int stack = val.m_stack;
+				bool flag = false;
+				var facts = ChestGroupRuntime.Facts(val);
+				for (int priority = 0; priority <= 9 && ValheimContainerService.HasSourceStack(inventory, val); priority++)
+				foreach (Container item in readOnlyList)
+				{
+					if (!ValheimContainerService.HasSourceStack(inventory, val))
+					{
+						break;
+					}
+					if (!dictionary.TryGetValue(item, out var value))
+					{
+						if (hashSet.Contains(item))
+						{
+							continue;
+						}
+						if (!StorageContainerAuthority.TryGetSynchronizedServerInventory(item, out value))
+						{
+							hashSet.Add(item);
+							num8++;
+                            LogTransfer(PlayerEndpointId(player), ValheimContainerIdentity.EndpointId(item), text, 0, "ownership.denied");
+							continue;
+						}
+						dictionary[item] = value;
+						if (PluginConfig.EnableChestRules.Value && ChestRuleStore.Eligible(item))
+						{
+							// Refresh learned contents before the chest can become empty.
+							ChestRuleStore.Learn(item);
+							if (!ChestRuleStore.Read(item, out var rules)) { hashSet.Add(item); dictionary.Remove(item); continue; }
+							chestRules[item] = rules;
+						}
+					}
+					bool present = ContainsResource(value, text);
+					int score = chestRules.TryGetValue(item, out var policy)
+						? policy.RoutingScore(facts, present)
+						: present ? 9 : int.MaxValue;
+					if (score == priority)
+					{
+						if (!flag)
+						{
+							num2 = AddSaturated(num2, stack);
+							num7++;
+							flag = true;
+						}
+						int stack2 = val.m_stack;
+						int num10 = ValheimContainerService.MoveUpTo(inventory, value, val, stack2, out var legFailure, player, mutationLease, null, item);
+                        if (num10 == 0 && (int)legFailure > (int)moveFailure) moveFailure = legFailure;
+						num = AddSaturated(num, num10);
+                        LogTransfer(PlayerEndpointId(player), ValheimContainerIdentity.EndpointId(item), text, num10, (num10 > 0) ? "ok" : legFailure.ToString());
+						if (num10 >= stack2)
+						{
+							break;
+						}
+					}
+				}
+			}
+			QuickStackNoOpReason reason = QuickStackDiagnostics.Classify(new QuickStackObservation(list.Count, num3, num4, readOnlyList.Count, num7, num));
+			int num11 = Math.Max(0, num2 - num);
+			string text2 = ((num > 0) ? $"Runic Storage: moved {num} item(s); {num11} matching item(s) remained." : QuickStackNoOpFeedback(reason, num5, num6, num9, moveFailure, num8 + discovery.UnavailableContainers));
+			Message(player, text2);
+            if (num == 0 && reason == QuickStackNoOpReason.DestinationsUnavailable)
+                Plugin.Log?.LogWarning($"Quick Stack moved=0 reason={moveFailure} unavailableContainers={num8} matchedStacks={num7}.");
+			LogAction("quick-stack", (num > 0) ? "ok" : QuickStackDiagnostics.ReasonCode(reason), $"carriedStacks={list.Count} eligibleStacks={num3} protectedStacks={num4} " + $"hotbarProtected={num5} equippedProtected={num6} itemLockProtected={num9} " + $"authorizedContainers={readOnlyList.Count} matchedStacks={num7} " + $"ownershipDenied={num8} moved={num} remainder={num11}");
+		}
+	}
 
-		_singleStackInventory = null;
-		_singleStackItem = null;
+	private void CancelQuickStackRetry()
+	{
+		_quickStackRetryPending = false;
+		_quickStackDiscoveryRetries = 0;
+		_nextQuickStackRetryAt = 0f;
 	}
 
 	internal void StoreAllOpenedContainer()
 	{
-        if (RunicAutomation.Operations.InventoryOperationNetwork.Ready) { AuthorityStoreAll(); return; }
+        if (!PluginConfig.IsActionEnabled(StorageActionKind.StoreAllOpenedContainer)) return;
         if (!TryBeginMutation("Store All", out var player, out var mutationLease))
 		{
 			return;
@@ -65,19 +219,19 @@ internal sealed partial class StorageActions
 			Container container = ((Object)(object)InventoryGui.instance == (Object)null || CurrentContainerField == null) ? null : CurrentContainerField.GetValue(InventoryGui.instance) as Container;
 			if ((Object)(object)container == (Object)null)
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_7c0e11b163d4"));
+				Message(player, "Runic Storage: open a container before using Store All.");
 				LogAction("store-all-opened-container", "ui.open-container-required", "container=false moved=0");
 				return;
 			}
 			if ((int)container.m_privacy == 0 || !ValheimContainerService.CanDiscover(container, player.GetPlayerID(), requireWritable: true, allowCurrentUse: true))
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_e686ddaaa330"));
+				Message(player, "Runic Storage: that container is personal, busy, or denied; Store All changed nothing.");
 				LogAction("store-all-opened-container", "container.denied", "authorized=false moved=0");
 				return;
 			}
 			if (!StorageContainerAuthority.TryGetExactOpenedLocalOwnerInventory(container, player, out var destination))
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_d1598cbebc22"));
+				Message(player, "Runic Storage: ownership changed before Store All; nothing was changed.");
 				LogAction("store-all-opened-container", "ownership.denied", "owner=false moved=0");
 				return;
 			}
@@ -87,7 +241,7 @@ internal sealed partial class StorageActions
 			items.Sort(CompareGridPosition);
 			if (!TryCaptureProtection(items, out var protection, out var failureCode))
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_27ce4a509cfe"));
+				Message(player, "Runic Storage: carried-item protection could not be proven; Store All changed nothing.");
 				LogAction("store-all-opened-container", failureCode, $"stacks={items.Count} moved=0");
 				return;
 			}
@@ -152,7 +306,7 @@ internal sealed partial class StorageActions
 
 	internal void Restock()
 	{
-        if (RunicAutomation.Operations.InventoryOperationNetwork.Ready) { AuthorityRestock(); return; }
+        if (!PluginConfig.IsActionEnabled(StorageActionKind.Restock)) return;
         if (!TryBeginMutation("Restock", out var player, out var mutationLease))
 		{
 			return;
@@ -162,7 +316,7 @@ internal sealed partial class StorageActions
 			Dictionary<string, int> dictionary = ParseTargets(PluginConfig.RestockTargets.Value);
 			if (dictionary.Count == 0)
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_455c125d02a3"));
+				Message(player, "Runic Storage: Restock.Targets has no valid Item=Amount entries.");
 				LogAction("restock", "config.targets-invalid", "targets=0");
 				return;
 			}
@@ -171,7 +325,7 @@ internal sealed partial class StorageActions
 			list.Sort(CompareGridPosition);
 			if (!TryCaptureProtection(list, out var snapshot, out var failureCode))
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_c1e8fcedf605"));
+				Message(player, "Runic Storage: carried-item protection could not be proven; Restock changed nothing.");
 				LogAction("restock", failureCode, $"stacks={list.Count} moved=0");
 				return;
 			}
@@ -182,7 +336,7 @@ internal sealed partial class StorageActions
 			}
 			if (num == 0)
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_fa08f068d252"));
+				Message(player, "Runic Storage: every configured restock target is already met.");
 				LogAction("restock", "targets.already-met", $"targets={dictionary.Count} requested=0");
 				return;
 			}
@@ -190,7 +344,7 @@ internal sealed partial class StorageActions
 			{
 				if (Math.Max(0, item2.Value - CountMatching(inventory, item2.Key)) > 0 && HasProtectedPartialMatch(player, list, in snapshot, item2.Key))
 				{
-					Message(player, global::Runic.Localization.RunicText.Get("text_c3e7d03d4238"));
+					Message(player, "Runic Storage: Restock would modify a protected partial target stack; nothing was changed.");
 					LogAction("restock", "protection.target-partial", "target=" + SafeLogValue(item2.Key) + " moved=0");
 					return;
 				}
@@ -202,7 +356,7 @@ internal sealed partial class StorageActions
 				allowCurrentUse: true);
 			if (readOnlyList.Count == 0)
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_855ede5523d0"));
+				Message(player, "Runic Storage: no authorized public container is available in range for restocking.");
 				LogAction("restock", "discovery.none-authorized", $"targets={dictionary.Count} requested={num}");
 				return;
 			}
@@ -283,6 +437,7 @@ internal sealed partial class StorageActions
 
 	internal void Search()
 	{
+        if (!PluginConfig.IsActionEnabled(StorageActionKind.Search)) return;
 		Player player = Player.m_localPlayer;
 		if (player == null)
 		{
@@ -296,7 +451,7 @@ internal sealed partial class StorageActions
 			allowCurrentUse: true);
 		if (containers.Count == 0)
 		{
-			Message(player, global::Runic.Localization.RunicText.Get("text_c5f7b40f048b"));
+			Message(player, "Runic Storage: no authorized public container is visible in the configured range.");
 			LogAction("search", "discovery.none-authorized", "containers=0");
 			return;
 		}
@@ -344,32 +499,32 @@ internal sealed partial class StorageActions
 			if (unsynchronized > 0)
 			{
 				Message(player,
-					global::Runic.Localization.RunicText.Format("text_15bfeaf3d177", unsynchronized, containers.Count));
+					$"Runic Storage: no readable items were found; {unsynchronized} of {containers.Count} nearby container(s) could not be synchronized.");
 				LogAction("search", "inventory.synchronization-unavailable",
 					$"containers={containers.Count} unsynchronized={unsynchronized}");
 			}
 			else
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_78680c855b23"));
+				Message(player, "Runic Storage: the nearby synchronized containers are empty.");
 				LogAction("search", "inventory.empty", $"containers={containers.Count} unsynchronized=0");
 			}
 			return;
 		}
 		_searchPanel.Open(entries);
-		Message(player, global::Runic.Localization.RunicText.Get("text_8c3efa2166dd"));
+		Message(player, "Runic Storage: choose an item from the nearby-chest list.");
 		LogAction("search", "ok", $"containers={containers.Count} unsynchronized={unsynchronized} kinds={entries.Count} stacks={stacksExamined}");
 	}
 
 	internal void SortOpenedContainer()
 	{
-        if (RunicAutomation.Operations.InventoryOperationNetwork.Ready) { AuthoritySort(); return; }
+        if (!PluginConfig.IsActionEnabled(StorageActionKind.SortOpenedContainer)) return;
 		//IL_0083: Unknown result type (might be due to invalid IL or missing references)
 		//IL_021a: Unknown result type (might be due to invalid IL or missing references)
 		//IL_02f6: Unknown result type (might be due to invalid IL or missing references)
 		//IL_0319: Unknown result type (might be due to invalid IL or missing references)
 		//IL_0335: Unknown result type (might be due to invalid IL or missing references)
 		//IL_033a: Unknown result type (might be due to invalid IL or missing references)
-        if (!TryBeginMutation("Sort", out var player, out var mutationLease, trackPlayer: false))
+        if (!TryBeginMutation("Sort", out var player, out var mutationLease))
 		{
 			return;
 		}
@@ -378,39 +533,36 @@ internal sealed partial class StorageActions
 			Container val = ((Object)(object)InventoryGui.instance == (Object)null || CurrentContainerField == null) ? null : CurrentContainerField.GetValue(InventoryGui.instance) as Container;
 			if ((Object)(object)val == (Object)null)
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_1a753bf3e058"));
+				Message(player, "Runic Storage: open a container before sorting.");
 				LogAction("sort-opened-container", "ui.open-container-required", "container=false");
 				return;
 			}
 			if ((int)val.m_privacy == 0 || !ValheimContainerService.CanDiscover(val, player.GetPlayerID(), requireWritable: true, allowCurrentUse: true))
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_b7592272bc7e"));
+				Message(player, "Runic Storage: that container is personal, busy, or denied.");
 				LogAction("sort-opened-container", "container.denied", "authorized=false");
 				return;
 			}
 			if (!StorageContainerAuthority.TryGetExactOpenedServerOwnerInventory(val, player, out var inventory))
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_52150ab38e4a"));
+				Message(player, "Runic Storage: ownership changed before the sort; nothing was changed.");
 				LogAction("sort-opened-container", "ownership.denied", "owner=false");
 				return;
 			}
 			if (!ValheimContainerService.CanSnapshotExactly(inventory))
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_40ee7460f013"));
+				Message(player, "Runic Storage: this container could not be snapshotted exactly; sort was safely skipped.");
 				LogAction("sort-opened-container", "inventory.snapshot-invalid", "changed=false");
 				return;
 			}
 			StorageInventorySnapshot val2 = new StorageInventorySnapshot(inventory);
-            RunicAutomation.MutationGate.Current?.Track(inventory);
-            Func<bool> sortAuthority = StorageContainerAuthority.CaptureAuthority(val);
-            string expectedSort = null;
 			HashSet<string> hashSet = ParseLockedSlots(PluginConfig.LockedContainerSlots.Value, inventory.GetWidth(), inventory.GetHeight());
 			List<ItemData> list = new List<ItemData>();
 			List<Vector2i> list2 = new List<Vector2i>();
 			List<ItemData> list3 = new List<ItemData>(inventory.GetAllItems());
 			if (list3.Count == 0)
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_ff9350be804b"));
+				Message(player, "Runic Storage: the opened container is already empty.");
 				LogAction("sort-opened-container", "inventory.empty", $"lockedSlots={hashSet.Count}");
 				return;
 			}
@@ -433,7 +585,7 @@ internal sealed partial class StorageActions
 			}
 			if (list.Count == 0)
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_abf5a151c230"));
+				Message(player, "Runic Storage: every occupied slot is locked; nothing was moved.");
 				LogAction("sort-opened-container", "inventory.all-locked", $"stacks={list3.Count} lockedSlots={hashSet.Count}");
 				return;
 			}
@@ -442,7 +594,7 @@ internal sealed partial class StorageActions
 			{
                 Inventory obj = ValheimContainerService.CloneInventory(inventory);
                 ApplySortExact(obj, hashSet);
-                string @base = expectedSort = ValheimContainerService.Fingerprint(obj);
+                string @base = ValheimContainerService.SaveInventory(obj).GetBase64();
 				list.Sort(CompareItems);
 				for (int k = 0; k < list.Count && k < list2.Count; k++)
 				{
@@ -456,7 +608,7 @@ internal sealed partial class StorageActions
 				{
 					InventoryChangedMethod.Invoke(inventory, new object[] { false, false });
 				}
-				if (!sortAuthority() || !string.Equals(ValheimContainerService.Fingerprint(inventory), @base, StringComparison.Ordinal))
+				if (!string.Equals(ValheimContainerService.SaveInventory(inventory).GetBase64(), @base, StringComparison.Ordinal))
 				{
 					throw new InvalidOperationException("The opened container changed during nonthrowing sort publication.");
 				}
@@ -465,23 +617,23 @@ internal sealed partial class StorageActions
 			{
 				try
 				{
-					ValheimContainerService.RestoreKnown(inventory, val2, expectedSort, sortAuthority, player, mutationLease);
+					ValheimContainerService.RestoreInventory(inventory, val2);
 				}
                 catch (Exception ex2)
                 {
-                    RunicAutomation.MutationGate.Current?.Complete(RunicAutomation.MutationOutcome.Indeterminate);
                     throw new AggregateException(
                         "The opened-container sort failed and its exact rollback failed.", ex, ex2);
 				}
 				throw;
 			}
-			Message(player, flag ? global::Runic.Localization.RunicText.Format("text_0655d244eb24", list.Count, hashSet.Count) : global::Runic.Localization.RunicText.Format("text_844b15448936", list.Count));
+			Message(player, flag ? $"Runic Storage: sorted {list.Count} stack(s); {hashSet.Count} slot(s) locked." : $"Runic Storage: {list.Count} movable stack(s) were already sorted; nothing changed.");
 			LogAction("sort-opened-container", flag ? "ok" : "inventory.already-sorted", $"stacks={list3.Count} movable={list.Count} lockedSlots={hashSet.Count} changed={flag}");
 		}
 	}
 
 	internal void ConsolidateCarriedStacks()
 	{
+        if (!PluginConfig.IsActionEnabled(StorageActionKind.Consolidate)) return;
         if (!TryBeginMutation("Consolidate", out var player, out var mutationLease))
 		{
 			return;
@@ -493,21 +645,20 @@ internal sealed partial class StorageActions
 			list.Sort(CompareGridPosition);
 			if (!TryCaptureProtection(list, out var snapshot, out var failureCode))
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_2df45d30cace"));
+				Message(player, "Runic Storage: carried-item protection could not be proven; consolidation changed nothing.");
 				LogAction("consolidate", failureCode, $"stacks={list.Count} changed=false");
 				return;
 			}
 			if (!ValheimContainerService.CanSnapshotExactly(inventory))
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_0d5d05df22f3"));
+				Message(player, "Runic Storage: your inventory could not be snapshotted exactly; consolidation was safely skipped.");
 				LogAction("consolidate", "inventory.snapshot-invalid", "changed=false");
 				return;
 			}
 			StorageInventorySnapshot backup = new StorageInventorySnapshot(inventory);
-            string expectedConsolidation = null;
 			if (list.Count == 0)
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_1d780ae64af6"));
+				Message(player, "Runic Storage: your carried inventory is empty.");
 				LogAction("consolidate", "inventory.empty", "stacks=0");
 				return;
 			}
@@ -521,7 +672,7 @@ internal sealed partial class StorageActions
 			}
 			if (num == list.Count)
 			{
-				Message(player, global::Runic.Localization.RunicText.Get("text_2eaf177bbebe"));
+				Message(player, "Runic Storage: every carried stack is equipped or in a protected hotbar slot.");
 				LogAction("consolidate", "inventory.all-protected", $"stacks={list.Count} protectedStacks={num}");
 				return;
 			}
@@ -530,7 +681,7 @@ internal sealed partial class StorageActions
 			{
 				Inventory obj = ValheimContainerService.CloneInventory(inventory);
 				int num3 = ApplyConsolidation(obj, player, in snapshot);
-				string @base = expectedConsolidation = ValheimContainerService.Fingerprint(obj);
+				string @base = ValheimContainerService.SaveInventory(obj).GetBase64();
 				num2 = ApplyConsolidation(inventory, player, in snapshot);
 				if (num2 != num3)
 				{
@@ -540,7 +691,7 @@ internal sealed partial class StorageActions
 				{
 					InventoryChangedMethod.Invoke(inventory, new object[] { false, false });
 				}
-				if (!player.IsOwner() || !string.Equals(ValheimContainerService.Fingerprint(inventory), @base, StringComparison.Ordinal))
+				if (!string.Equals(ValheimContainerService.SaveInventory(inventory).GetBase64(), @base, StringComparison.Ordinal))
 				{
 					throw new InvalidOperationException("The carried inventory changed during nonthrowing consolidation publication.");
 				}
@@ -549,17 +700,16 @@ internal sealed partial class StorageActions
 			{
 				try
 				{
-					ValheimContainerService.RestoreKnown(inventory, backup, expectedConsolidation, () => player.IsOwner(), player, mutationLease);
+					ValheimContainerService.RestoreInventory(inventory, backup, player, mutationLease);
 				}
 				catch (Exception ex2)
 				{
-                    RunicAutomation.MutationGate.Current?.Complete(RunicAutomation.MutationOutcome.Indeterminate);
                     throw new AggregateException(
                         "Carried-stack consolidation and its exact rollback both failed.", ex, ex2);
 				}
 				throw;
 			}
-			Message(player, (num2 > 0) ? global::Runic.Localization.RunicText.Format("text_de5871be1d56", num2) : global::Runic.Localization.RunicText.Get("text_8f258741faa2"));
+			Message(player, (num2 > 0) ? $"Runic Storage: consolidated {num2} item(s) into compatible stacks." : "Runic Storage: no compatible partial backpack stacks needed consolidation; protected/equipped or metadata-different stacks were left alone.");
 			LogAction("consolidate", (num2 > 0) ? "ok" : "inventory.no-compatible-stacks", $"stacks={list.Count} protectedStacks={num} moved={num2}");
 		}
 	}
@@ -604,7 +754,7 @@ internal sealed partial class StorageActions
         return num;
     }
 
-    internal static bool ApplySortExact(Inventory inventory, HashSet<string> lockedSlots)
+    private static bool ApplySortExact(Inventory inventory, HashSet<string> lockedSlots)
     {
         var items = new List<ItemData>();
         var slots = new List<Vector2i>();
@@ -639,8 +789,7 @@ internal sealed partial class StorageActions
 		bool requireWritable,
 		string action,
 		out NearbyDiscoveryObservation observation,
-		bool allowCurrentUse = false,
-		Container allowedCurrentContainer = null)
+		bool allowCurrentUse = false)
 	{
 		//IL_003c: Unknown result type (might be due to invalid IL or missing references)
 		//IL_006d: Unknown result type (might be due to invalid IL or missing references)
@@ -660,13 +809,7 @@ internal sealed partial class StorageActions
         int unavailable = 0;
 		foreach (Container item in readOnlyList)
 		{
-			bool allowThisUse = allowCurrentUse ||
-				(allowedCurrentContainer != null && ReferenceEquals(item, allowedCurrentContainer));
-			if (Runic.Compatibility.ModdedContainerCompatibility.IsDrawer(item) &&
-                !Runic.Compatibility.ModdedContainerCompatibility.Listed(item,
-                    action == "quick-stack" ? PluginConfig.QuickStackPrefabIds.Value : PluginConfig.PullPrefabIds.Value))
-                continue;
-            if ((int)item.m_privacy == 0)
+			if ((int)item.m_privacy == 0)
 			{
 				num3++;
 			}
@@ -674,12 +817,12 @@ internal sealed partial class StorageActions
 				item,
 				player.GetPlayerID(),
                 requireWritable: false,
-                allowThisUse))
+                allowCurrentUse))
 			{
                 num4++;
             }
             else if (requireWritable && !ValheimContainerService.CanDiscover(
-                         item, player.GetPlayerID(), requireWritable: true, allowThisUse))
+                         item, player.GetPlayerID(), requireWritable: true, allowCurrentUse))
             {
                 unavailable++;
             }
@@ -807,22 +950,13 @@ internal sealed partial class StorageActions
 	private static bool TryBeginMutation(
 		string action,
 		out Player player,
-		out StorageMutationLease mutationLease, bool trackPlayer = true)
+		out StorageMutationLease mutationLease)
 	{
 		mutationLease = null;
 		if (!TryResolveOwnedLocalPlayer(action, out player)) return false;
-		if (StorageMutationLease.TryBegin(player, out mutationLease, out var denial, trackPlayer)) return true;
-        if (denial == StorageMutationDenial.RecoveryRequired)
-        {
-            Message(player, global::Runic.Localization.RunicText.Get("storage_recovery_required"));
-            Plugin.Log?.LogWarning(action + " denied with storage.recovery-required; inspect the earlier Indeterminate transfer error.");
-        }
-        else
-        {
-            Message(player, global::Runic.Localization.RunicText.Get("storage_operation_active"));
-            Plugin.Log?.LogWarning(action + " denied with storage.operation-active; owner=" +
-                (RunicAutomation.MutationGate.Current?.Purpose ?? "unavailable") + ".");
-        }
+		if (StorageMutationLease.TryBegin(player, out mutationLease)) return true;
+		Message(player, "Runic Storage: another Storage action is already in progress.");
+		Plugin.Log?.LogWarning(action + " denied with storage.operation-active.");
 		return false;
 	}
 
@@ -835,14 +969,14 @@ internal sealed partial class StorageActions
 		}
 		if (!PluginConfig.Enabled.Value)
 		{
-			Message(player, global::Runic.Localization.RunicText.Get("text_839798ab8179"));
+			Message(player, "Runic Storage is disabled in configuration.");
 			return false;
 		}
 		if ((Object)(object)player == (Object)(object)Player.m_localPlayer && ((Character)player).IsOwner())
 		{
 			return true;
 		}
-		Message(player, global::Runic.Localization.RunicText.Get("text_5c43336cd644") + action + global::Runic.Localization.RunicText.Get("text_871969235b03"));
+		Message(player, "Runic Storage: " + action + " requires the owning local player; no carried items were changed.");
 		ManualLogSource log = Plugin.Log;
 		if (log != null)
 		{
@@ -853,8 +987,7 @@ internal sealed partial class StorageActions
 
 	private static bool IsProtected(Player player, ItemData item, StorageProtectionState typedState = StorageProtectionState.NotApplicable)
 	{
-		if (item != null && !item.m_equipped && !((Humanoid)player).IsItemEquiped(item) &&
-            !StoragePlayerProtection.IsReserved(player, item) && (!PluginConfig.ProtectHotbar.Value || item.m_gridPos.y != 0))
+		if (item != null && !item.m_equipped && !((Humanoid)player).IsItemEquiped(item) && (!PluginConfig.ProtectHotbar.Value || item.m_gridPos.y != 0))
 		{
 			return typedState == StorageProtectionState.Locked;
 		}
@@ -908,7 +1041,7 @@ internal sealed partial class StorageActions
 		return num;
 	}
 
-	internal static bool Matches(ItemData item, string query)
+	private static bool Matches(ItemData item, string query)
 	{
 		if (item == null)
 		{
@@ -925,8 +1058,14 @@ internal sealed partial class StorageActions
 		return false;
 	}
 
-	private static bool CanMerge(ItemData left, ItemData right) =>
-        RunicAutomation.Operations.InventoryMetadataComparison.SameItem(left, right);
+	private static bool CanMerge(ItemData left, ItemData right)
+	{
+		if (left.m_shared != right.m_shared || !string.Equals(ValheimContainerIdentity.ResourceId(left), ValheimContainerIdentity.ResourceId(right), StringComparison.Ordinal) || left.m_quality != right.m_quality || left.m_variant != right.m_variant || left.m_worldLevel != right.m_worldLevel || left.m_crafterID != right.m_crafterID || !string.Equals(left.m_crafterName ?? string.Empty, right.m_crafterName ?? string.Empty, StringComparison.Ordinal) || left.m_pickedUp != right.m_pickedUp || left.m_equipped != right.m_equipped || left.m_cheated != right.m_cheated || !left.m_durability.Equals(right.m_durability))
+		{
+			return false;
+		}
+		return DictionaryEquals(left.m_customData, right.m_customData);
+	}
 
 	private static bool DictionaryEquals(IDictionary<string, string> left, IDictionary<string, string> right)
 	{
@@ -1006,7 +1145,7 @@ internal sealed partial class StorageActions
 		return dictionary;
 	}
 
-	internal static HashSet<string> ParseLockedSlots(string value, int width, int height)
+	private static HashSet<string> ParseLockedSlots(string value, int width, int height)
 	{
 		HashSet<string> hashSet = new HashSet<string>(StringComparer.Ordinal);
 		string[] array = (value ?? string.Empty).Split(';');
@@ -1074,23 +1213,18 @@ internal sealed partial class StorageActions
 
 	private static string QuickStackNoOpFeedback(QuickStackNoOpReason reason, int hotbarProtected, int equippedProtected, int itemLockProtected, StorageMoveFailure failure, int unavailableContainers)
 	{
-        if (failure == StorageMoveFailure.Indeterminate)
-            return global::Runic.Localization.RunicText.Get("text_f2c562b101d5");
-        if (failure == StorageMoveFailure.MutationBusy)
-            return global::Runic.Localization.RunicText.Get("text_72b7113263b3");
 		return reason switch
 		{
-			QuickStackNoOpReason.InventoryEmpty => global::Runic.Localization.RunicText.Get("text_1d780ae64af6"),
-			QuickStackNoOpReason.AllStacksProtected => global::Runic.Localization.RunicText.Format("text_5dc007318b0a", hotbarProtected, equippedProtected, itemLockProtected),
-			QuickStackNoOpReason.NoAuthorizedContainers when unavailableContainers > 0 => global::Runic.Localization.RunicText.Get("text_3ef408d293ed"),
-            QuickStackNoOpReason.NoAuthorizedContainers => global::Runic.Localization.RunicText.Format("text_99443c6feee2", Mathf.Clamp(PluginConfig.RangeMeters.Value, 1f, 50f)),
-			QuickStackNoOpReason.NoMatchingResources when unavailableContainers > 0 => global::Runic.Localization.RunicText.Get("text_ad919ca4b44c"),
-            QuickStackNoOpReason.NoMatchingResources => global::Runic.Localization.RunicText.Get("text_5b0340beeb50"),
-            _ when failure == StorageMoveFailure.UnsupportedDrawerMetadata => global::Runic.Localization.RunicText.Get("text_cbbd9774ed24"),
-			_ when failure == StorageMoveFailure.SnapshotInvalid => global::Runic.Localization.RunicText.Get("text_74c81463c913"),
-            _ when failure == StorageMoveFailure.OwnershipChanged || unavailableContainers > 0 => global::Runic.Localization.RunicText.Get("text_949c99b90537"),
-            _ when failure == StorageMoveFailure.NoCapacity => global::Runic.Localization.RunicText.Get("text_b745d7a9ca28"),
-            _ => global::Runic.Localization.RunicText.Get("text_d5d55d470737"),
+			QuickStackNoOpReason.InventoryEmpty => "Runic Storage: your carried inventory is empty.",
+			QuickStackNoOpReason.AllStacksProtected => $"Runic Storage: no backpack stack is eligible; {hotbarProtected} hotbar, {equippedProtected} equipped, and {itemLockProtected} typed-lock stack(s) are protected.",
+			QuickStackNoOpReason.NoAuthorizedContainers when unavailableContainers > 0 => "Runic Storage: nearby public chests are busy or still synchronizing; retry when they are available.",
+            QuickStackNoOpReason.NoAuthorizedContainers => $"Runic Storage: no authorized public container is available within {Mathf.Clamp(PluginConfig.RangeMeters.Value, 1f, 50f):0.#} m.",
+			QuickStackNoOpReason.NoMatchingResources when unavailableContainers > 0 => "Runic Storage: a nearby chest is busy or its contents are not synchronized yet; nothing moved.",
+            QuickStackNoOpReason.NoMatchingResources => "Runic Storage: no eligible backpack item matches an item already stored in an authorized nearby container.",
+			_ when failure == StorageMoveFailure.SnapshotInvalid => "Runic Storage: inventory snapshot validation failed; nothing moved. See the client log.",
+            _ when failure == StorageMoveFailure.OwnershipChanged || unavailableContainers > 0 => "Runic Storage: a container became unavailable or ownership changed; nothing moved.",
+            _ when failure == StorageMoveFailure.NoCapacity => "Runic Storage: matching containers have no room for these item stacks; nothing moved.",
+            _ => "Runic Storage: the transfer could not proceed; nothing moved.",
 		};
 	}
 
@@ -1116,4 +1250,3 @@ internal sealed partial class StorageActions
 		return text.Replace(' ', '_');
 	}
 }
-

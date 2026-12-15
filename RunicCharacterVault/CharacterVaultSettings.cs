@@ -17,13 +17,13 @@ namespace RunicCharacterVault
             StartingItems = new List<StartingItem>();
             allowExistingCharacters = config.Bind(
                 "Server", "AllowExistingCharacters", true,
-                global::Runic.Localization.RunicText.Get("text_186878ab4f27"));
+                "Import a previously played character when no vault copy exists. The first upload is trusted; existing vault copies are never replaced by enrollment. Disable for fresh-character-only servers.");
             allowMultipleCharacters = config.Bind(
                 "Server", "AllowMultipleCharacters", false,
-                global::Runic.Localization.RunicText.Get("text_ceb554ffe583"));
+                "Allow one platform account to enroll more than one character name. Server admins listed in adminlist.txt are always exempt from this limit.");
             startingItems = config.Bind(
                 "Server", "StartingItems", string.Empty,
-                global::Runic.Localization.RunicText.Get("text_0f583bcd8a07"));
+                "Optional comma-separated Valheim prefab:quantity pairs for newly enrolled characters.");
         }
 
         internal bool AllowMultipleCharacters { get; private set; }

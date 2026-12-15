@@ -43,3 +43,4 @@ public class GameCamera {
     }
     [MethodImpl(MethodImplOptions.NoInlining)] public void UpdateFreeFly(float dt) { Stick = ZInput.GetJoyRightStickY(false); }
 }
+

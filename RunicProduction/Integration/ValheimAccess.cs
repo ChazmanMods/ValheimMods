@@ -437,7 +437,7 @@ namespace RunicProduction.Integration
             Player player, Component station, ZDO stationZdo,
             Container chest, ZDO chestZdo, float linkRange, out string detail)
         {
-            detail = global::Runic.Localization.RunicText.Get("text_c87036cb2036");
+            detail = "Production setup could not synchronize the selected station and chest; try again.";
             ZNetView stationView = View(station);
             ZNetView chestView = View(chest);
             bool AccessStillValid()
@@ -465,7 +465,7 @@ namespace RunicProduction.Integration
             }
             if (!AccessStillValid())
             {
-                detail = global::Runic.Localization.RunicText.Get("text_270e3cda8267");
+                detail = "Production setup needs an accessible, closed chest within range; check chest and ward access.";
                 return false;
             }
             bool OwnsStation() => stationView.IsValid() &&
@@ -476,10 +476,7 @@ namespace RunicProduction.Integration
                 chestZdo.GetOwner() == ZNet.GetUID();
             if (!ProductionSetupOwnership.TryAcquire(AccessStillValid,
                     OwnsStation, () => stationView.ClaimOwnership(),
-                    OwnsChest, () => { RunicAutomation.ContainerAuthority.TryAcquire(chest, "production-setup",
-                        RunicAutomation.ContainerAuthority.PlayerContext(player), player.GetPlayerID()); })) return false;
-            if (!RunicAutomation.ContainerAuthority.TryAcquire(chest, "production-setup",
-                    RunicAutomation.ContainerAuthority.PlayerContext(player), player.GetPlayerID())) return false;
+                    OwnsChest, () => chestView.ClaimOwnership())) return false;
             detail = string.Empty;
             return true;
         }
@@ -489,14 +486,12 @@ namespace RunicProduction.Integration
             out Inventory inventory)
         {
             inventory = null;
-            if (container == null || !ContainerWritable(container) || RunicAutomation.ContainerAuthority.Blocked(container)) return false;
+            if (container == null || !ContainerWritable(container)) return false;
             ZNetView view = View(container);
             ZDO zdo = view != null && view.IsValid() && view.IsOwner()
                 ? view.GetZDO()
                 : null;
             if (zdo == null) return false;
-            if (Runic.Compatibility.ModdedContainerCompatibility.IsDrawer(container))
-                return ProductionContainerCompatibility.TryRefresh(container, out inventory);
             ZDOID exactId = zdo.m_uid;
             try { ContainerLoadMethod.Invoke(container, null); }
             catch { return false; }
@@ -526,8 +521,7 @@ namespace RunicProduction.Integration
         }
 
         internal static bool ContainerWritable(Container container) =>
-            container != null && container.isActiveAndEnabled && !RunicAutomation.ContainerAuthority.Blocked(container) && !container.IsInUse() &&
-            ProductionContainerCompatibility.Allowed(container) &&
+            container != null && container.isActiveAndEnabled && !container.IsInUse() &&
             Zdo(container) != null && Zdo(container).GetInt(ZDOVars.s_inUse, 0) == 0 &&
             (container.m_wagon == null || !container.m_wagon.InUse());
 

@@ -1,116 +1,226 @@
-# Runic Sentinel 1.6.1
+# Runic Sentinel 1.4.2
 
-Manage your Valheim server from the F3 dashboard. Choose approved mods, manage administrators and bans, run commands, view player reports, and adjust building and terrain limits.
+Running a private or modded Valheim server requires more than a password and a request that everyone install the right files. Server owners need to know who may enter, which mod profile is acceptable, who has administrative authority, and what happens when a client does not match.
 
-Self-reported plugin profiles provide compatibility evidence, not unforgeable proof of an unmodified client. Admission rules and administrator permissions remain server-managed.
+**Runic Sentinel: Raven's Gate gives the server an enforceable admission and administration layer.** Define the approved mod environment, authenticate administrators, manage bans and roles, investigate evidence, and operate the system through a secure in-game F3 panel.
 
-## Installation and setup
+## Major features
 
-1. Install **RunicSentinel 1.6.1** on the host (dedicated or listen server) and administrator clients. Ordinary players need only **RunicSentinelClient 1.0.5**.
-2. Install the dependencies listed by your mod manager, including Runic Safety for full Sentinel. Do not install RunicSentinelServer alongside full RunicSentinel.
-3. Start with **Remote Admission → Policy = Optional** in the host configuration.
-4. Add your account ID to the host's `adminlist.txt`, join the game and press **F3**.
-5. Select **Set Up Sentinel**, choose your mod policy, and select **Apply & Sign Policy**.
-6. When your players' mod profiles are ready, set admission to **Required** and restart the host.
+- Define required, optional, allowed, and forbidden mod rules.
+- Enforce admission against signed server policy.
+- Manage authenticated administrators, roles, and banned identities.
+- Detect relevant runtime changes and record bounded security evidence.
+- Create transition backups, generate support reports, and administer in-game.
+- Set World Engine's server player cap from the F3 Server Cap tab.
 
-Keep your existing configuration and the host's private key in `BepInEx/config/RunicSentinel/server-private`. When replacing RunicSentinelServer, preserve its configuration and policy files. Before first launch, copy `chazman.RunicSentinelServer.cfg` to `chazman.RunicSentinel.cfg` if the latter does not already exist. Remove the Server package. RunicSentinelServer 1.3.0 does not provide the new building and terrain controls. Existing signed mod profiles may need updating for the new plugin versions.
+## How it feels in-game
 
-## Taller buildings and deeper terrain
+Players receive a bounded admission result through Runic Sentinel Client, while administrators manage routine policy from Valheim instead of treating every change like a command-line incident. Raven's Gate stays mostly invisible when the server and client agree.
 
-Open **F3 → World → Building and terrain**:
+## Safety and compatibility
 
-1. Check **Enable custom building and terrain limits**.
-2. Set the vertical support multiplier, maximum terrain raise and maximum digging depth.
-3. Select **Save building limits for next restart**, then restart the host and rejoin.
+The signed server policy is authoritative; client file claims are treated as compatibility evidence, not impossible-to-forge proof. Consequential requests remain server-validated against transport identity, permission, bounds, and replay state. A new server begins in Optional admission mode to avoid accidental lockout. Admission uses the exact connection's direct `ZRpc`, before routed world networking exists.
 
-The panel shows running limits and restart status. The World tab replaces Server Cap and retains its player-cap controls below. Changes require host administrator authorization; stale edits are rejected.
+## What Raven's Gate enforces
 
-The support multiplier ranges from **1–10**. A value of 2 halves vertical support loss; it does not guarantee twice the building height because materials, connections and horizontal spans still matter. Terrain limits range from **1–64 metres**, measured above or below the original ground, including already excavated terrain. Defaults are disabled, with support 1, raise 8 and dig 8. Water level and the inability to dig tunnels are unchanged.
+- Plugin ID, version, and SHA-256 rules from the signed passport.
+- Deny-by-default unknown plugins when `unknownMods` is `Forbidden`.
+- Signed administrator and banned-user lists bound to authenticated platform identity, not a
+  changeable character name.
+- A bounded server-initiated compatibility exchange on the exact direct connection; Required mode
+  withholds Valheim's native handshake and gates `RPC_PeerInfo` world admission until the client
+  report passes signed policy.
+- Server request blocking, bounded evidence, and graduated disconnects for repeated high-confidence
+  or conclusive violations.
+- Low-frequency runtime detection when a loaded plugin DLL or active passport asset changes.
+- A verified Runic Safety world backup before a server loads an existing world under a different
+  signed policy or plugin snapshot.
+- Clear client denial explanations, a bounded persistent security flight recorder, and a bounded
+  support report.
 
-Ordinary players only need SentinelClient. The host sends its limits before world admission; player configuration cannot override them. Custom-limit hosts require compatible acknowledgements even with Optional admission. This is a compatibility check, not anti-cheat authentication. Connections to an unmodified host retain vanilla limits.
+A client controls its own process and can falsify self-reported file evidence. The signed server
+policy is authentic; a client's DLL claim is compatibility evidence, not unforgeable proof. The
+authoritative protection is that consequential Runic requests are revalidated by the server against
+transport identity, permissions, bounds, replay state, and durable transaction rules.
 
-Back up your world before enabling custom limits. Lowering limits, disabling the feature or removing the mod can clamp extended terrain and cause tall structures to collapse. Retain your limits after save/reload. Manual configuration is also available under `[Building and Terrain]` in `BepInEx/config/chazman.RunicSentinel.cfg`.
+## Runtime enforcement coverage
 
-## F3 dashboard
+- Sentinel rejects malformed, stale, oversized, replay-conflicting, and profile-incompatible
+  reports. In Required mode a missing responder also reaches a finite deadline and is disconnected.
+- Runic Portals keeps its feature-owned server checks for exact peer identity, group authority,
+  ward access, source distance, endpoint revision, and destination permission. Malformed envelopes,
+  unbound identities, and conflicting request replays are additionally reported to Sentinel after
+  they have already been rejected.
+- Production, Crafting, Agriculture, Storage, Inventory, Interaction, Safety, and precision-building
+  mutations do not expose a general client-to-server command channel: their changes retain native
+  local ZDO ownership, range, ward, inventory, or transaction checks. Sentinel admission still
+  requires their exact configured plugin hashes.
+- Awareness, Exploration, Build Camera, Velocity, and the observatory portion of World Engine are
+  client-local or read-only and do not create a server gameplay mutation request to authorize.
 
-- **Mod Policy:** search mods by name, choose Required, Allowed, Greylisted or Blocked, then select **Apply & Sign Policy**. Advanced rules let you specify versions and file restrictions.
-- **People:** filter all people, online accounts, administrators or banned accounts. Manage administrator rights and bans, kick connected players, review recent activity and create player reports.
-- **Commands:** enter a command and press Enter or **Run**. Browse the command guide, read command output, and toggle God, Ghost, Fly, Freefly, debug mode or no-cost building with live On/Off indicators. Sentinel authorizes each request; no separate Server Devcommands mod is required.
-- **Catalog:** filter by mod or type and select an item or piece for its icon, internal ID, details and recipe. Build its arguments using quantity, applicable quality and qualifier controls, then append them to the selected console command. Review the console line and press Run.
-- **Players:** select an online character to view observations and last-known position, use character commands, teleport, bring them to you or kick them. Administrator names carry an Administrator suffix. Account roles, bans and reports are managed in People.
-- **World:** adjust building support, terrain raising and digging limits. With Runic World Engine on the host, also choose 2–64 players. Saved changes apply after restarting the host.
+Ordinary gameplay mistakes—such as lacking a ward permission—are denied but are not treated as
+cheating. Automatic disconnection is reserved for repeated high-confidence protocol violations or
+conclusive evidence.
 
-## Administrator access
+## Administrator setup
 
-Server administrators have Sentinel access by default. Add your account ID to the server's `adminlist.txt`; for Steam, use `V_<SteamID64>`. Close and reopen F3 after changing the list.
+1. Install Sentinel Server 1.1.2 on the dedicated server and full Sentinel 1.4.2 on the administrator's
+   client. A listen host uses full Sentinel only. Start with `Remote Admission > Policy = Optional`.
+2. Add your account ID to the **server's** `adminlist.txt`, one ID per line. For Steam, use
+   `V_<SteamID64>` on Valheim 1.0; Sentinel also recognizes raw SteamID64 and `Steam_<SteamID64>`.
+   A local listen host is recognized automatically. These are account IDs, not character names.
+3. Join and press **F3**, then click **Set Up Sentinel** once. The server verifies your account,
+   creates its private signing key, backs up the loaded world, and registers your signed Sentinel
+   role. No server-console bootstrap command is needed. Setup can take a moment; it does not
+   change admission mode or copy the server's mods into a client allowlist. Existing policies and
+   keys are preserved; already-configured servers open the normal panel instead.
+4. Use the panel to manage required/optional/gray/forbidden mods, administrators, banned users,
+   runtime checks, graduated disconnection thresholds, transition backups,
+   support reports, and administrator-only production/portal network snapshots. The Mods tab shows
+   both the server inventory and the most recent bounded client report; only the latter is a useful
+   starting point for client rules. The panel reports the effective admission mode; change that
+   startup setting in the server configuration and restart before admitting more players.
+5. Select **Apply & Sign Policy**. The server validates all fields, creates a verified world backup
+   when a world is loaded, generates the next sequence and issue time, signs with its private key,
+   archives the prior public policy assets, and reloads the verified policy.
+6. Install **Runic Sentinel Client** 1.0.1 in ordinary player profiles. It reports only plugin GUID,
+   version, and SHA-256 evidence and does not need any policy or key file. A remote F3 administrator
+   installs full Sentinel alongside it; collision-safe registration leaves one active v2 responder.
+   Never distribute
+   `BepInEx/config/RunicSentinel/server-private/RunicSentinel.private.key`.
+7. Verify independently with the optional external Forge if desired:
 
-To use only Sentinel roles, set `UseServerAdminList = false` under **Administrator Access** in the server configuration. Remove separately assigned Sentinel roles in the People tab when revoking access. Bans take precedence over administrator roles.
+   ```text
+   RunicSentinel.Forge verify <policy> <signature> <public-key> <public-key-pin>
+   ```
 
-## Commands and reports
+8. Confirm `runic_sentinel status`, then use Required admission for the group.
 
-- `runic_sentinel status` shows the current policy and admission status.
-- `runic_sentinel report` saves a support report in `BepInEx/config/RunicSentinel/reports`.
-- `runic_sentinel networks` saves a snapshot of loaded portal and production networks from the host console.
+Server administrators inherit Sentinel access by default. Set `[Administrator Access]`
+`UseServerAdminList = false` on the server to require only signed Sentinel roles. Signed roles are
+independent: removing someone from `adminlist.txt` does not remove a separately granted signed role;
+remove that role in the People tab too. Signed bans take precedence. Valheim refreshes the adminlist
+on permission checks at roughly ten-second intervals; close/reopen F3 after editing it.
+Sentinel access does not itself enable another mod's devcommands.
 
-## F3 player and command dashboard
+Every intentional policy update must increase `sequence`. A lower sequence or different signed
+payload at an already accepted sequence is rejected for that process lifetime.
 
-The Players tab refreshes server observations every ten seconds. Select a name for sampled movement, last-known coordinates and gameplay actions. People contains activity and report controls. Object lists use current creator metadata. JSON, CSV and TXT exports stay under the server's `BepInEx/config/RunicSentinel/PlayerReports`. A local preview contains only the bounded records displayed in F3.
+## Commands tab (unreleased development change)
 
-The Commands tab uses the installed command descriptions, a left console, a right guide and the content catalog below. Load arguments into the console and press Run or Enter; Up/Down recalls recent commands. Sentinel implements its own authenticated command routing; no separate Server Devcommands mod is required. World commands execute on the server and player-local commands execute on the authorized administrator client. Valheim's cheat confirmation still applies. Console output distinguishes handler completion from pending asynchronous actions.
+Full Sentinel and Sentinel Server now declare **JereKuusela-Server_devcommands-1.113.0**
+as a Thunderstore dependency. A mod manager installs it for the dedicated server and the
+administrator profile. Manual installations must include it on both sides and restart.
+Ordinary players still use SentinelClient; they do not need the administration dependency.
+The BepInEx load-order dependency is soft so missing command support does not disable Sentinel
+admission or policy management. The Commands tab fails closed if the provider is missing or old.
 
-## Language files
+Open **F3 → Commands**. Select a command in the searchable installed-command guide, click
+**Insert into console**, supply its arguments, then click **Run command** or press Enter in
+the command field. **Toggle devcommands** invokes the provider's native administrator check;
+wait for its console authorization response. If developer commands are already enabled,
+the toggle disables them. Native Valheim cheat/achievement confirmation is preserved.
 
-The mod follows Valheim's selected language. Add translations in `Translations/RunicSentinel` beside the mod file. Missing translations use English. See `TRANSLATING.md` for instructions.
+Examples: `tp Bjorn Astrid`, `spawn Wood 10`, `debugmode`, `nocost`, and `server stopevent`.
+Player actions run through the administrator client; `server <command>` uses the provider's
+authenticated server execution channel. Not every command can run without a local character.
+Every F3 request is separately authorized by Sentinel against the exact connection and bans.
+Server Devcommands then applies its own native administrator and command permissions; a signed
+Sentinel role alone does not grant provider access or overwrite its permission configuration.
 
-## Support My Work
+The console captures bounded native console output for 30 seconds after submission. A submission
+message is not a claim of success: inspect the provider's output, including parameter errors and
+asynchronous authorization results. Command input is limited to one line / 1024 UTF-8 bytes;
+semicolon-separated command chains are not accepted by this panel. The guide lists registered
+commands with their installed descriptions and adds walkthroughs for the main administration actions.
 
-Enjoying the mods? You can support my work and future creations. Thank you for playing!
+If unknown mods are forbidden, explicitly approve the admin client's `server_devcommands`
+plugin in the policy (normally optional, with the intended version/hash restrictions). Do not
+make the administrator dependency required for ordinary player profiles.
+
+This development change does not implement the proposed Players activity ledger, content catalog,
+or historical player reports. Those remain separate dashboard design work.
+
+## Server Cap tab
+
+Install **RunicWorldEngine 1.2.x** on the host, then open **F3 → Server Cap** from full
+**RunicSentinel 1.4.2** on your administrator client. The host needs **RunicSentinelServer 1.1.2**
+or full **RunicSentinel 1.4.2**, never both authority packages. Ordinary players keep
+RunicSentinelClient; it has no administration panel.
+
+The tab shows the connected-player count, running cap, saved cap, and restart status. Check
+**Enable World Engine's player-cap override after restart**, enter **2–64** players, then click
+**Save for Next Restart**. Enter the number of human players; World Engine handles the dedicated
+PlayFab host slot automatically. Uncheck the override to return to the vanilla limit after restart.
+
+Saving changes only the host's two player-cap settings and keeps the previous configuration in
+`chazman.RunicWorldEngine.cfg.sentinel-cap.bak`. It does not restart the server, kick players, or
+change the running limit. Restart the host when ready; World Engine validates its cap patches at
+startup. Use **Refresh Server Settings** to reload the saved values and discard tab edits.
+
+Every save requires a verified server administrator or signed Sentinel administrator role;
+signed bans still take precedence. This tab does not grant roles or require **Apply & Sign Policy**.
+If another administrator changes the configuration, refresh before saving again. World Engine is
+optional for Sentinel's other features; without a supported, enabled host version, the tab explains
+why cap administration is unavailable.
+
+## Lists and meaning
+
+- `requiredMods`: must be present and match version/hash.
+- `optionalMods`: may be absent; if present, version/hash must match.
+- `grayListMods`: explicitly known and allowed, while remaining named policy evidence.
+- `forbiddenMods`: denied when present.
+- `unknownMods`: normally `Forbidden`; `Unmanaged` permits unknown entries and is not recommended
+  for Raven's Gate.
+- `administrators` and `bannedUsers`: `{ "authority": "steam", "subject": "<SteamID64>" }` or
+  another transport authority/subject pair supported by Sentinel's Valheim transport binding.
+
+## Commands
+
+- `runic_sentinel status` shows integrity, policy profile/sequence, admission transport, and the last
+  bounded denial code.
+- `runic_sentinel report` writes a maximum 512 KiB report under
+  `BepInEx/config/RunicSentinel/reports`. Reports include plugin IDs/versions/hashes, Runic
+  integrity and bounded evidence. They omit paths, passwords, tokens, private
+  keys, and raw chat.
+- Accepted security evidence is also written automatically under
+  `BepInEx/config/RunicSentinel/flight-recorder`. The recorder keeps only a 512 KiB current file and
+  one 512 KiB previous file. An audit-write failure is logged once and never disables request
+  blocking or interrupts gameplay.
+- `runic_sentinel networks` is accepted only by the authoritative server/host console. It writes a
+  bounded point-in-time topology snapshot of loaded Runic portal endpoints and production links;
+  it is not a continuously running overlay and is never broadcast to ordinary clients.
+
+## Performance and bounds
+
+- The first DLL snapshot starts in Unity `Start`, after BepInEx finishes plugin `Awake` loading, so
+  later-loaded plugins are included. Hashing then runs on a background worker, not every frame.
+- Runtime integrity checks compare stable file metadata every 5–300 seconds (15 by default).
+- Required compatibility evaluation runs before the native server handshake and `RPC_PeerInfo`
+  world admission are released. A client has 20 seconds and at most three challenge/report attempts,
+  then 10 seconds to deliver the approved native-handshake resume and up to two minutes to finish
+  Valheim's password prompt and reach `PeerInfo`.
+- Remote admission mode is sampled at startup. The F3 workflow reports the effective value and
+  rejects mode changes until the server is restarted, avoiding half-released handshakes.
+- Evidence is fixed at 32 providers with eight entries each (256 total).
+- Persistent flight-recorder storage is capped at two 512 KiB files.
+- Policy is capped at 1 MiB; at most 512 plugins are observed; each DLL is capped at 512 MiB and
+  total unique DLL input is capped at 4 GiB.
+- No continuous chest, production, portal, player, or world-object scan is performed. The
+  administrator topology command scans at most 16,384 already-loaded ZDOs only when requested.
+
+Runic Sentinel 1.4.2 requires Runic Safety 1.0.2 for verified legacy and Valheim 1.0 chunked-world
+transition backups. It targets Valheim 1.0.7 and BepInExPack Valheim 5.4.2350, and has no Runic
+Core or Runic Persistence dependency.
+In the F3 workflow the private RSA-3072 key is server-managed and never sent through the panel or
+network. Offline-key operators may continue using the separate Forge workflow instead.
+
+## Support Chazman's Mods
+
+If you enjoy my Valheim mods and want to support continued development, testing, multiplayer compatibility, and new projects, I would appreciate it.
+
+Support is completely optional. Playing the mods, reporting bugs, sharing feedback, and recommending them to other players helps just as much.
+
+Thanks for supporting Chazman's Mods and the continued development of RunicSuite, ArcaneDecor, and other projects!
 
 [Support My Work](https://buymeacoffee.com/the_artful_engineer)
-
-## Dashboard update
-
-Drag the lower-right corner to resize F3, or select Fit screen. Run, Clear Output and Insert into console remain outside the command-list scroll area. Use Arguments to browse parameters and installed completion options; hover a parameter for its explanation. Dynamic values depend on the installed command's completion provider.
-
-People combines connected/session players with accounts from the native server access lists and signed policy. Administrator and Banned changes save native server files with backups; revoking a signed role also requires the server signing key. Native grants require UseServerAdminList=true. Self-removal is blocked to prevent lockout. Kick targets the authenticated connection. Offline access-list entries have no invented character location.
-
-Admin Tools creates distinct health and network text reports, retains server copies and downloads complete copies to BepInEx/config/RunicSentinel/Reports on the administrator client. The network scan is a bounded sample of configured Runic links, not a full-world topology reconstruction. Player report previews remain explicitly bounded. Enforcement displays recent server evidence and explains threshold tradeoffs. The policy label names the signed rules, not an r2modman profile.
-
-## Selected-player actions
-
-Administrators use the Players dossier in RunicSentinel 1.6.1 with full Sentinel on the host. Inline tools target the selected online character: teleport to them, bring them, move them to coordinates/another player, raise or lower/reset a skill, heal, clear food/status, set adrenaline, and apply a registered status effect. Skill changes follow native 0–100 clamping and character-save behavior.
-
-The affected player needs either full RunicSentinel 1.6.1 or lightweight RunicSentinelClient 1.0.5 for character actions. Native teleport does not require the new receiver. Client-side cheat actions require the affected player's own prior confirmcheats acknowledgment; the administrator cannot silently acknowledge it for them. The UI disables unavailable receivers and waits for the exact target client's result. A timeout or disconnect is explicitly unconfirmed, not success. No arbitrary remote console execution is provided. Requests and replies are recorded in player activity.
-
-## Integrated command engine
-
-The Server Devcommands 1.109 command/feature baseline is integrated into RunicSentinel 1.6.1 and RunicSentinelServer 1.3.0. Do not install the separate Server Devcommands plugin alongside these packages. Native Valheim commands remain available.
-
-Examples:
-- `addstatus Rested 3600` applies one hour of Rested; `addstatus Rested 6000` applies 100 minutes.
-- `addstatus Burning 20 100` supplies duration and supported effect intensity.
-- `alias rest addstatus Rested 3600` creates a shortcut; run `rest` from F3 or F5.
-- `bind F7 addstatus Rested 3600` stores a binding.
-- `fly; wait 1000; fly` runs a chain with a delay in milliseconds. Each executable command receives fresh Sentinel authorization.
-
-The command guide includes registered parameters and completion values. `dev_config` exposes the integrated gameplay/configuration options; `permissions` manages command and feature restrictions on the server. Automatic devcommands defaults off. Valheim's own explicit cheat confirmation remains required for cheat handlers.
-
-Command configuration uses RunicSentinel.alias*.yaml, RunicSentinel.binds*.yaml and RunicSentinel.commands.permissions.yaml in BepInEx/config. Previous third-party configuration is not silently imported. YAML parsing is embedded; there is no separate parser or command-mod installation step.
-
-## Character mode and status controls
-
-Use RunicSentinel 1.6.1 on the administrator client, RunicSentinel 1.6.1 on the dedicated server, and RunicSentinelClient 1.0.5 or full RunicSentinel 1.6.1 on each player receiving character actions.
-
-In **Players**, select an online character and choose **On** or **Off** beside God, Ghost, Fly or No-cost. **Refresh character mode status** reports that character's current modes. Grants last for the current connection and character; previous mode settings are restored on disconnect or character change. The affected player must run `confirmcheats` in their own F5 console before receiving cheat actions.
-
-Choose a status effect and enter **Duration (seconds)**. Leave duration blank for the effect's default, or enter `0` for indefinite duration. `3600` is one hour. Shields offer damage absorption; Burning and Poison offer total effect damage. Leave intensity blank for the effect's default. When intensity is entered without duration, the selected effect's default duration is used.
-
-The full administrator client takes ownership of character actions when both Sentinel client packages are installed.
-
-
-
-Administrator actions no longer show Sentinel recipient popups or synchronous action-generated HUD notices. Normal gameplay notices remain active, and success/failure replies still reach the administrator.
-
-## Adjustable Commands layout
-
-In **F3 → Commands**, use **A- / A+** to change text size from 80% to 150%. Drag the vertical divider between Console and Command guide to change their widths, or the horizontal divider above Loaded content to change the upper-section and Catalog heights. Each neighboring section adjusts with it. Minimum sizes grow with the text; scroll the tab when your window is too small. **Reset layout** restores the default text and section proportions. These preferences last for the current game session.

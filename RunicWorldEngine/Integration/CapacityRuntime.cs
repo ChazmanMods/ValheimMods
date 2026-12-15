@@ -36,7 +36,7 @@ namespace RunicWorldEngine.Integration
                     {
                         var method = typeof(ZNet).Module.ResolveMethod(site.Token);
                         byte[] loaded = method.GetMethodBody()?.GetILAsByteArray();
-                        if (loaded == null || !Enumerable.SequenceEqual(loaded, CapacityAudit.MethodCode(image, site.Rva)))
+                        if (loaded == null || !loaded.SequenceEqual(CapacityAudit.MethodCode(image, site.Rva)))
                             throw new InvalidOperationException("Loaded/preloader-modified capacity body differs from audit: " + method.Name);
                         RejectForeignPatches(method);
                         Targets.Add(method, site);
@@ -48,7 +48,7 @@ namespace RunicWorldEngine.Integration
                     _harmony.Patch(target, transpiler: new HarmonyMethod(typeof(CapacityRuntime), nameof(Transpile)) { priority = Priority.Last });
                 _valid = true;
                 if (!CheckIntegrity()) throw new InvalidOperationException(Status);
-                Status = global::Runic.Localization.RunicText.Format("text_ac591cf388f4", Targets.Count, Targets.Count, PlayerLimit, CapacityAudit.Limit(PlayerLimit, _dedicated, true));
+                Status = $"validated {Targets.Count}/{Targets.Count} hosting limits; player cap={PlayerLimit}, PlayFab transport cap={CapacityAudit.Limit(PlayerLimit, _dedicated, true)}";
                 Plugin.Log.LogInfo("Capacity: " + Status);
             }
             catch (Exception error)
@@ -57,7 +57,7 @@ namespace RunicWorldEngine.Integration
                 _harmony = null;
                 _valid = false;
                 PlayerLimit = 10;
-                Status = global::Runic.Localization.RunicText.Get("text_b80e6b9c2dd3") + error.Message;
+                Status = "CAP OVERRIDE REJECTED; hosting blocked until configuration/build is corrected and restarted: " + error.Message;
                 Plugin.Log.LogError(Status);
             }
         }
@@ -82,7 +82,7 @@ namespace RunicWorldEngine.Integration
             catch (Exception error)
             {
                 _valid = false; // Sticky fault. Do not silently shrink an already advertised lobby.
-                Status = global::Runic.Localization.RunicText.Get("text_c175aa0f5106") + error.Message;
+                Status = "CAP INTEGRITY FAULT; new admissions blocked; restart required: " + error.Message;
                 Plugin.Log.LogError(Status);
                 return false;
             }
@@ -109,7 +109,7 @@ namespace RunicWorldEngine.Integration
             Targets.Clear();
             _requested = _valid = false;
             PlayerLimit = 10;
-            Status = global::Runic.Localization.RunicText.Get("text_29e297337e69");
+            Status = "vanilla capacity (override disabled)";
         }
     }
 

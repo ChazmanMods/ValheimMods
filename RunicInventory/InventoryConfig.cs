@@ -30,47 +30,47 @@ namespace RunicInventory
         internal static void Bind(ConfigFile config)
         {
             Enabled = config.Bind("General", "Enabled", true,
-                new ConfigDescription(global::Runic.Localization.RunicText.Get("text_8d4aa0761bf8"),
+                new ConfigDescription("Automatically add the equipment and quick-use row. Disable is unavailable until there is room in normal inventory for every extra-row item.",
                     null, new Integration.ConfigurationManagerAttributes()));
             ShowInventoryStatus = config.Bind("UI", "ShowInventoryStatus", false,
-                global::Runic.Localization.RunicText.Get("text_3c4bb869b3e0"));
+                "Show the bounded topology/authority panel while the player inventory is open.");
             ShowRoleLabels = config.Bind("UI", "ShowRoleLabels", true,
-                global::Runic.Localization.RunicText.Get("text_10dc0db42044"));
+                "Label and subtly outline the eight native bottom-row equipment and quick slots while inventory is open.");
             ShowPickupPreview = config.Bind("UI", "ShowPickupPreview", true,
-                global::Runic.Localization.RunicText.Get("text_9aeb1688941e"));
+                "Append a bounded local capacity/weight preview to nearby world-item hover text.");
             CompactQuiverLayout = config.Bind("UI", "CompactQuiverLayout", true,
-                global::Runic.Localization.RunicText.Get("text_90beaaeae893"));
+                "Collapse unused display space between Better Archery's quiver and Runic equipment row. Visual only; no inventory slots or items are moved.");
             FilteredPickupItems = config.Bind("Pickup Filter", "Items", string.Empty,
-                global::Runic.Localization.RunicText.Get("text_c2e4efc127e7"));
+                "Exact comma/semicolon/newline-separated prefab IDs or shared-name tokens to refuse before pickup mutation; maximum 128 safe entries. Quest items always bypass the filter.");
             SortRows = config.Bind("Sort", "Rows", "1,2",
-                global::Runic.Localization.RunicText.Get("text_cfd403f31628"));
+                "Zero-based general rows eligible for regional sort. Row 0 and the bottom special row are always rejected. Empty means every proven general row.");
             Quick1 = config.Bind("Keyboard", "UseQuickSlot1", new KeyboardShortcut(KeyCode.Alpha1, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_c19bc8ec2e08"));
+                "Manually use quick slot 1 for the owning local player, including a dedicated-server client.");
             Quick2 = config.Bind("Keyboard", "UseQuickSlot2", new KeyboardShortcut(KeyCode.Alpha2, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_4a213600b47c"));
+                "Manually use quick slot 2 for the owning local player, including a dedicated-server client.");
             Quick3 = config.Bind("Keyboard", "UseQuickSlot3", new KeyboardShortcut(KeyCode.Alpha3, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_dfce180bc2ee"));
+                "Manually use quick slot 3 for the owning local player, including a dedicated-server client.");
             Sort = config.Bind("Keyboard", "SortSelectedRows", new KeyboardShortcut(KeyCode.I, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_6c6419e7f4d1"));
+                "Sort only configured safe general rows while the inventory is open.");
             ToggleLock = config.Bind("Keyboard", "ToggleFocusedSlotLock", new KeyboardShortcut(KeyCode.L, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_31d0dc2a5d57"));
+                "Toggle a player slot's Quick Stack exclusion only. Other actions, stacking and swaps remain available. Primary gesture: Left Alt + right-click; this is the keyboard fallback.");
 
             ControllerEnabled = config.Bind("Controller", "Enabled", true,
-                global::Runic.Localization.RunicText.Get("text_d760c9e83479"));
+                "Enable raw, effective-path-validated controller chords.");
             ControllerModifier = config.Bind("Controller", "ModifierAction", ControllerBindingPolicy.ModifierAction,
-                global::Runic.Localization.RunicText.Get("text_0040e54c0301"));
+                "Existing Valheim Joy* action held as the modifier.");
             ControllerQuick1 = config.Bind("Controller", "UseQuickSlot1Action", ControllerBindingPolicy.Quick1Action,
-                global::Runic.Localization.RunicText.Get("text_21358e79d50b"));
+                "Existing gamepad action pressed with ModifierAction to use quick slot 1. The exact untouched legacy 1.0.0 controller set is read as JoyMap without rewriting the file.");
             ControllerQuick2 = config.Bind("Controller", "UseQuickSlot2Action", ControllerBindingPolicy.Quick2Action,
-                global::Runic.Localization.RunicText.Get("text_78efbbf396ce"));
+                "Existing gamepad action pressed with ModifierAction to use quick slot 2.");
             ControllerQuick3 = config.Bind("Controller", "UseQuickSlot3Action", ControllerBindingPolicy.Quick3Action,
-                global::Runic.Localization.RunicText.Get("text_d88ee291d981"));
+                "Existing gamepad action pressed with ModifierAction to use quick slot 3.");
             ControllerSort = config.Bind("Controller", "SortSelectedRowsAction", ControllerBindingPolicy.SortAction,
-                global::Runic.Localization.RunicText.Get("text_454da9489f48"));
+                "Existing gamepad action pressed with ModifierAction to sort while inventory is open.");
             ControllerToggleLock = config.Bind("Controller", "ToggleFocusedSlotLockAction", ControllerBindingPolicy.ToggleLockAction,
-                global::Runic.Localization.RunicText.Get("text_cece443edf13"));
+                "Existing gamepad action pressed with ModifierAction to toggle the focused slot's Quick Stack exclusion only.");
             VerboseDiagnostics = config.Bind("Diagnostics", "Verbose", false,
-                global::Runic.Localization.RunicText.Get("text_00bba4d37a51"));
+                "Log successful bounded protection decisions and control routes. Indeterminate protection decisions always log once per reason. Inventory contents and player metadata are never logged.");
         }
     }
 }

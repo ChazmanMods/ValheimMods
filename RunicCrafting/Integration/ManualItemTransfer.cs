@@ -1,46 +1,47 @@
 using System;
 using System.Linq;
-using HarmonyLib;
 
 namespace RunicCrafting.Integration
 {
+    // A completed transfer stages a real item in the backpack. The subsequent vanilla
+    // interaction owns its consumption; never refund after an unacknowledged native RPC.
     internal static class ManualItemTransfer
     {
-        private static readonly System.Reflection.MethodInfo FreeStack = AccessTools.Method(typeof(Inventory), "FindFreeStackItem");
-        private static readonly System.Reflection.MethodInfo EmptySlot = AccessTools.Method(typeof(Inventory), "FindEmptySlot", new[] { typeof(bool) });
-        private static readonly System.Reflection.MethodInfo TopFirst = AccessTools.Method(typeof(Inventory), "TopFirst", new[] { typeof(ItemDrop.ItemData) });
-
         internal static bool TryMoveOne(Inventory source, Inventory destination, string resource,
-            Func<bool> eligible, Func<ItemDrop.ItemData, bool> permitted, out string reason, Func<bool> stillWritable = null)
+            Func<bool> eligible, Func<ItemDrop.ItemData, bool> permitted, out string reason)
         {
             reason = "source-unavailable";
             if (source == null || destination == null || ReferenceEquals(source, destination) ||
                 eligible == null || permitted == null || !eligible()) return false;
-            var item = source.GetAllItems().FirstOrDefault(i =>
-                ValheimReflection.IsUsableRequirementItem(i, resource) && i.m_stack > 0 && permitted(i));
-            if (item == null) { reason = "no-unprotected-match"; return false; }
-            var template = Runic.Compatibility.ModdedContainerCompatibility.TransferTemplate(source, item);
-            if (!destination.CanAddItem(template, 1)) { reason = "backpack-space-required"; return false; }
-            var stack = (ItemDrop.ItemData)FreeStack.Invoke(destination,
-                new object[] { template.m_shared.m_name, template.m_quality, (float)template.m_worldLevel });
-            var slot = stack != null ? stack.m_gridPos : (Vector2i)EmptySlot.Invoke(destination,
-                new object[] { (bool)TopFirst.Invoke(destination, new object[] { template }) });
-            if (slot.x < 0) { reason = "backpack-space-required"; return false; }
-            if (Runic.Compatibility.ModdedContainerCompatibility.IsDrawerInventory(source))
+            ItemDrop.ItemData original = source.GetAllItems().FirstOrDefault(item =>
+                ValheimReflection.IsUsableRequirementItem(item, resource) && item.m_stack > 0 && permitted(item));
+            if (original == null) { reason = "no-unprotected-match"; return false; }
+            ItemDrop.ItemData copy = original.Clone();
+            copy.m_stack = 1;
+            if (!destination.CanAddItem(copy, 1)) { reason = "backpack-space-required"; return false; }
+            if (!eligible() || !source.GetAllItems().Contains(original) || original.m_stack < 1 ||
+                !permitted(original)) { reason = "source-changed"; return false; }
+            var sourceBefore = new CraftingInventorySnapshot(source);
+            var destinationBefore = new CraftingInventorySnapshot(destination);
+            int sourceCount = ValheimReflection.CountRequirementItems(source, resource);
+            int destinationCount = ValheimReflection.CountRequirementItems(destination, resource);
+            try
             {
-                var copy = template.Clone(); copy.m_stack = 1;
-                if (!destination.AddItem(copy)) return false;
-                item.m_stack--;
-                ValheimReflection.NotifyInventoryChanged(source);
+                if (!source.RemoveItem(original, 1) || !destination.AddItem(copy) ||
+                    ValheimReflection.CountRequirementItems(source, resource) != sourceCount - 1 ||
+                    ValheimReflection.CountRequirementItems(destination, resource) != destinationCount + 1)
+                    throw new InvalidOperationException("one-item-transfer-not-exact");
+                reason = "one-item-staged";
+                return true;
             }
-            else
+            catch
             {
-                int before = item.m_stack;
-                destination.MoveItemToThis(source, item, 1, slot.x, slot.y);
-                if (before - (source.ContainsItem(item) ? item.m_stack : 0) != 1) return false;
+                // Restore both sides even if a notification fails on one side.
+                try { ValheimReflection.RestoreInventory(destination, destinationBefore); }
+                finally { ValheimReflection.RestoreInventory(source, sourceBefore); }
+                reason = "transfer-restored";
+                return false;
             }
-            reason = "ok";
-            return true;
         }
     }
 }

@@ -101,7 +101,7 @@ namespace RunicInventory.Tests
         private sealed class FakeQuery : IItemProtectionQuery
         {
             internal bool Fail;
-            public bool TryGetProtection(object item, out ItemProtectionState state)
+            public bool TryGetProtection(object item, out ItemProtectionState state, bool quickStack = false)
             {
                 if (Fail) throw new InvalidOperationException("Injected active provider failure");
                 state = ItemProtectionState.Locked;

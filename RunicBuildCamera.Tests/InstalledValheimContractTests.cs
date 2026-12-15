@@ -14,7 +14,7 @@ namespace RunicBuildCamera.Tests
 
         internal static void Register()
         {
-            TestRunner.Run("tests target installed Valheim 1.0.16", InstalledVersionIsExact);
+            TestRunner.Run("tests target installed Valheim 1.0.14", InstalledVersionIsExact);
             TestRunner.Run("placement ray derives from GameCamera transform", PlacementRayUsesGameCamera);
             TestRunner.Run("placement commit refreshes the camera-derived ghost", PlacementCommitRefreshesGhost);
             TestRunner.Run("repair hover ray derives from GameCamera transform", RepairRayUsesGameCamera);
@@ -26,14 +26,10 @@ namespace RunicBuildCamera.Tests
         private static void InstalledVersionIsExact()
         {
             Type versionType = typeof(Player).Assembly.GetType("Version", throwOnError: true);
-            MethodInfo getVersion = versionType.GetMethod(
-                "GetVersionString",
-                BindingFlags.Public | BindingFlags.Static,
-                null,
-                new[] { typeof(bool) },
-                null);
-            TestAssert.NotNull(getVersion, "Installed Valheim version API is missing.");
-            TestAssert.Equal("1.0.16", (string)getVersion.Invoke(null, new object[] { false }));
+            PropertyInfo currentVersion = versionType.GetProperty(
+                "CurrentVersion", BindingFlags.Public | BindingFlags.Static);
+            TestAssert.NotNull(currentVersion, "Installed Valheim version API is missing.");
+            TestAssert.Equal("1.0.14", currentVersion.GetValue(null)?.ToString());
         }
 
         private static void PlacementRayUsesGameCamera()

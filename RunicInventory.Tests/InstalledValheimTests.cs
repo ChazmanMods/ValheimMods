@@ -16,7 +16,7 @@ namespace RunicInventory.Tests
 
         internal static void Register()
         {
-            TestRunner.Run("installed Valheim target is exactly 1.0.12", VersionIsExact);
+            TestRunner.Run("installed Valheim target is exactly 1.0.15", VersionIsExact);
             TestRunner.Run("runtime reflection contracts initialize against Valheim 1.0", RuntimeContractsInitialize);
             TestRunner.Run("installed Valheim assembly hash is the audited binary", AssemblyHashIsExact);
             TestRunner.Run("installed input assembly hash is the audited binary", InputAssemblyHashIsExact);
@@ -46,8 +46,8 @@ namespace RunicInventory.Tests
             Type version = typeof(Player).Assembly.GetType("Version", true);
             PropertyInfo property = version.GetProperty("CurrentVersion", BindingFlags.Public | BindingFlags.Static);
             TestAssert.NotNull(property);
-            TestAssert.Equal("1.0.12", property.GetValue(null)?.ToString());
-            RunicInventory.Integration.ValheimContracts.ValidateGameVersion(version);
+            TestAssert.Equal("1.0.15", property.GetValue(null)?.ToString());
+            TestAssert.Equal("1.0.15", RunicInventory.Integration.ValheimContracts.ReadGameVersion(version));
         }
 
         private static void RuntimeContractsInitialize()
@@ -59,14 +59,14 @@ namespace RunicInventory.Tests
         {
             using SHA256 sha = SHA256.Create();
             string hash = Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(TestPaths.InstalledValheim)));
-            TestAssert.Equal("27A766A8D23A7BD8B6A54FB9AD0452A96C305FB3629B39C40527C09A1C393A84", hash);
+            TestAssert.Equal("59F53FB55D99D22A33E8ED094EEC8D21E9F133543BCE92BC3D80DCE44033ADB1", hash);
         }
 
         private static void InputAssemblyHashIsExact()
         {
             using SHA256 sha = SHA256.Create();
             string hash = Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(TestPaths.InstalledUtils)));
-            TestAssert.Equal("9333361C9D2A2A941C1E6D47E76220689FED1761DE8B5D123F7F42F26BE3132A", hash);
+            TestAssert.Equal("201E27467F8B1F899F9F2058B47D94A2D3532BCF9AF07A02EEE0AB16D4B12DD0", hash);
         }
 
         private static void InventorySignaturesAreExact()
@@ -88,6 +88,8 @@ namespace RunicInventory.Tests
                 typeof(string), typeof(int), typeof(float));
             TestAssert.Equal(typeof(ItemDrop.ItemData), method.ReturnType);
             TestAssert.True(IlReader.Accesses(method, typeof(Inventory), "m_inventory"));
+            TestAssert.False(IlReader.Accesses(method, typeof(ItemDrop.ItemData), "m_cheated"));
+            TestAssert.Equal(method, RunicInventory.Integration.ValheimContracts.ResolveStackSearch(typeof(Inventory)));
         }
 
         private static void CapacitySignatureIsExact()

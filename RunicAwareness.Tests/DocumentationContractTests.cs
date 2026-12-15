@@ -23,7 +23,7 @@ namespace RunicAwareness.Tests
                 File.ReadAllText(TestPaths.PluginFile("manifest.json")));
             JsonElement root = document.RootElement;
             TestAssert.Equal("RunicAwareness", root.GetProperty("name").GetString());
-            TestAssert.Equal("1.0.2", root.GetProperty("version_number").GetString());
+            TestAssert.Equal("1.0.3", root.GetProperty("version_number").GetString());
             string[] dependencies = root.GetProperty("dependencies")
                 .EnumerateArray().Select(value => value.GetString()).ToArray();
             TestAssert.Equal(1, dependencies.Length);
@@ -90,8 +90,8 @@ namespace RunicAwareness.Tests
         {
             string changelog = File.ReadAllText(TestPaths.PluginFile("CHANGELOG.md"));
             string testing = File.ReadAllText(TestPaths.PluginFile("TESTING.md"));
-            TestAssert.Contains("## 1.0.2", changelog);
-            TestAssert.Contains("Runic Awareness 1.0.2", testing);
+            TestAssert.Contains("## 1.0.3", changelog);
+            TestAssert.Contains("Runic Awareness 1.0.3", testing);
             TestAssert.Contains("missing or incompatible optional Portals metadata hides cleanly", testing);
             TestAssert.Contains("interactive UI suppression", testing);
             TestAssert.Contains("left-middle", changelog);

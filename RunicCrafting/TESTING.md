@@ -1,4 +1,18 @@
-# Runic Crafting 1.0.2 verification
+# Runic Crafting verification
+
+## 1.1.1 AreaRepair sound - 2026-09-14
+
+- Release build: zero warnings/errors. Main suite: 62/62 passed with VALHEIM_INSTALL set to
+  the installed Valheim directory. AreaRepair managed runtime harness: 27 checks passed.
+- The harness executes production code and checks successful audio feedback at the player's
+  position, silent rejected requests, exclusion of placement VFX, one sound shared by a pulse,
+  paced progress across pulses, and sound exceptions leaving successful repairs intact.
+- Inspected installed Player.Repair: native feedback follows WearNTear.Repair returning true
+  and uses the repaired piece's placement effects. The exported woodwall prefab references
+  sfx_build_hammer_wood; the runtime resolves audio from the registered woodwall piece.
+- Live acceptance remains: damage nearby wooden pieces, press semicolon, and confirm the normal
+  wood repair sound. Repeat with distant pieces, healthy pieces, denied access, and a large batch.
+  No live install or listening test was performed for this candidate.
 
 Run from the repository root:
 

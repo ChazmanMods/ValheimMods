@@ -16,7 +16,10 @@ namespace RunicSentinel.Runtime
 
         internal static IReadOnlyList<Terminal.ConsoleCommand> Catalog()
         {
-            return SentinelCommandProvider.Catalog();
+            if (!(Commands?.GetValue(null) is Dictionary<string, Terminal.ConsoleCommand> commands))
+                return Array.Empty<Terminal.ConsoleCommand>();
+            return commands.Values.Where(value => value != null)
+                .OrderBy(value => value.Command, StringComparer.OrdinalIgnoreCase).Take(2048).ToArray();
         }
 
         internal static string Output => string.Join("\n", Lines.ToArray());
@@ -46,11 +49,8 @@ namespace RunicSentinel.Runtime
             _captureNetwork = ZNet.instance;
             _captureUntil = DateTime.UtcNow.AddSeconds(30);
             Write("> " + command);
-            // Called only after this exact command received Sentinel server authorization.
-            // RunAction preserves native argument handling and achievement confirmation;
-            // no global IsServer/IsValid patch grants permission to other callers.
-            var handler=Catalog().First(value=>string.Equals(value.Command,name,StringComparison.OrdinalIgnoreCase));
-            handler.RunAction(new Terminal.ConsoleEventArgs(command,terminal,handler));
+            // Preserve the provider's administrator, per-command and native achievement checks.
+            terminal.TryRunCommand(command, false, false);
         }
 
         internal static void Observe(Terminal source, string text)
@@ -63,14 +63,14 @@ namespace RunicSentinel.Runtime
         {
             switch (command.ToLowerInvariant())
             {
-                case "devcommands": return global::Runic.Localization.RunicText.Get("text_7095a5f35451");
-                case "tp": return global::Runic.Localization.RunicText.Get("text_3ec06d8d658d");
-                case "spawn": return global::Runic.Localization.RunicText.Get("text_54468b74a0ed");
-                case "debugmode": return global::Runic.Localization.RunicText.Get("text_c1e778608efb");
-                case "nocost": return global::Runic.Localization.RunicText.Get("text_182d95e8ce99");
-                case "server": return global::Runic.Localization.RunicText.Get("text_634315859acd");
-                case "confirmcheats": return global::Runic.Localization.RunicText.Get("text_51c47106bef2");
-                default: return global::Runic.Localization.RunicText.Get("text_9bebd0895d99");
+                case "devcommands": return "Toggle developer commands. On a dedicated server the provider authenticates your account. Wait for its authorization response before running another command. If already enabled, this command disables them.";
+                case "tp": return "Teleport another player: tp <player> <destination-player> or tp <player> <x,z,y>. Example: tp Bjorn Astrid. Use an exact player ID if names are ambiguous. Supplied by Server Devcommands.";
+                case "spawn": return "Spawn near your administrator character: spawn <prefab> [amount] [level]. Example: spawn Wood 10. Use the command's completion list for exact prefab names. Quantity and level meaning depend on the object.";
+                case "debugmode": return "Toggle debug mode for your administrator character. It is not a server-wide player permission. Flying and no-cost building have separate commands.";
+                case "nocost": return "Toggle no-cost building for your administrator character. Place pieces using the normal hammer controls. Supplied by Server Devcommands.";
+                case "server": return "Run a supported command on the dedicated server: server <command>. Example: server stopevent. Commands needing a local player must run on the administrator client instead. The provider checks server-side permissions.";
+                case "confirmcheats": return "Valheim may require explicit cheat confirmation. Read the native console explanation before using this command; Sentinel does not bypass achievement confirmation.";
+                default: return "The syntax and description above come from this installed command. Optional arguments are normally in brackets. Its provider controls execution context and permissions. Enter arguments in the console and click Run.";
             }
         }
     }

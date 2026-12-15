@@ -9,9 +9,9 @@ using RunicSentinel.Api;
 namespace RunicSentinel
 {
     [BepInPlugin(Guid, Name, Version)]
-    [BepInIncompatibility("server_devcommands")]
     [BepInDependency("chazman.RunicSafety", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("chazman.RunicWorldEngine", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("server_devcommands", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInIncompatibility("chazman.RunicSentinelServer")]
     public sealed class Plugin : BaseUnityPlugin
     {
@@ -19,8 +19,6 @@ namespace RunicSentinel
         public const string Name = "Runic Sentinel";
         public const string Version = SentinelVersion.Current;
         public const string ModuleId = "runic.sentinel";
-        public static bool PlayerActionsAvailable { get; private set; }
-        public static bool BuildingLimitsAvailable { get; private set; }
         private SentinelRuntime _runtime;
         private SentinelEnforcementRuntime _enforcement;
         private SentinelOperatorCommands _operatorCommands;
@@ -42,7 +40,6 @@ namespace RunicSentinel
             }
             try
             {
-                SentinelBuildingLimits.Configure(Config);
                 _runtime = new SentinelRuntime();
                 _flightRecorder = new SentinelFlightRecorder(
                     _runtime.Evidence,
@@ -59,12 +56,9 @@ namespace RunicSentinel
                     _runtime, Logger, Paths.ConfigPath, _managedPolicy);
                 _adminControl = new SentinelAdminControl(
                     _runtime, _managedPolicy, _operatorCommands);
-                PlayerActionsAvailable=true;
                 _adminPanel = new SentinelAdminPanel(_adminControl);
                 _harmony = new Harmony(Guid);
-                RunicSentinel.Devcommands.Engine.Init(Config,Logger);
                 _harmony.PatchAll(typeof(Plugin).Assembly);
-                BuildingLimitsAvailable = true;
                 SentinelConfig.Changed += Refresh;
                 Logger.LogInfo(Name + " v" + Version + " initialized as a standalone plugin. " +
                     "Signed passports enforce exact plugin profiles, administrators, and banned accounts; " +
@@ -103,7 +97,7 @@ namespace RunicSentinel
             {
                 Logger.LogWarning("Sentinel runtime-integrity check failed closed: " + exception.Message);
             }
-            try { _adminControl?.Tick(); if(_adminControl!=null)RunicSentinel.Devcommands.Engine.Tick(); }
+            try { _adminControl?.Tick(); }
             catch (Exception exception) { Logger.LogWarning("Sentinel admin transport stopped safely: " + exception.Message); }
             try { _adminPanel?.Tick(); }
             catch (Exception exception)
@@ -138,15 +132,11 @@ namespace RunicSentinel
 
         private void Shutdown()
         {
-            BuildingLimitsAvailable = false;
-            PlayerActionsAvailable=false;
-            try { RunicSentinel.Devcommands.Engine.Stop(); } catch { }
             SentinelConfig.Changed -= Refresh;
             Interlocked.Exchange(ref _refreshRequested, 0);
             _runtimeStarted = false;
             try { _harmony?.UnpatchSelf(); } catch { }
             _harmony = null;
-            SentinelBuildingLimits.Reset();
             SentinelSteamSessions.Reset();
             try { _adminPanel?.Dispose(); } catch { }
             _adminPanel = null;

@@ -21,29 +21,27 @@ internal sealed class StorageInputReader
 		//IL_0046: Unknown result type (might be due to invalid IL or missing references)
 		//IL_005b: Unknown result type (might be due to invalid IL or missing references)
 		StorageActionEdges storageActionEdges = StorageActionEdges.None;
-        if (ShortcutDown(PluginConfig.SortPersonalInventoryKey.Value))
-            storageActionEdges |= StorageActionEdges.KeyboardSortPersonal;
-		if (ShortcutDown(PluginConfig.SortOpenedContainerKey.Value))
+		if (PluginConfig.IsActionEnabled(StorageActionKind.SortOpenedContainer) && ShortcutDown(PluginConfig.SortOpenedContainerKey.Value))
 		{
 			storageActionEdges |= StorageActionEdges.KeyboardSort;
 		}
-		if (ShortcutDown(PluginConfig.StoreAllOpenedContainerKey.Value))
+		if (PluginConfig.IsActionEnabled(StorageActionKind.StoreAllOpenedContainer) && ShortcutDown(PluginConfig.StoreAllOpenedContainerKey.Value))
 		{
 			storageActionEdges |= StorageActionEdges.KeyboardStoreAll;
 		}
-		if (ShortcutDown(PluginConfig.QuickStackKey.Value))
+		if (PluginConfig.IsActionEnabled(StorageActionKind.QuickStack) && ShortcutDown(PluginConfig.QuickStackKey.Value))
 		{
 			storageActionEdges |= StorageActionEdges.KeyboardQuickStack;
 		}
-		if (ShortcutDown(PluginConfig.RestockKey.Value))
+		if (PluginConfig.IsActionEnabled(StorageActionKind.Restock) && ShortcutDown(PluginConfig.RestockKey.Value))
 		{
 			storageActionEdges |= StorageActionEdges.KeyboardRestock;
 		}
-		if (ShortcutDown(PluginConfig.ConsolidateKey.Value))
+		if (PluginConfig.IsActionEnabled(StorageActionKind.Consolidate) && ShortcutDown(PluginConfig.ConsolidateKey.Value))
 		{
 			storageActionEdges |= StorageActionEdges.KeyboardConsolidate;
 		}
-		if (ShortcutDown(PluginConfig.SearchKey.Value))
+		if (PluginConfig.IsActionEnabled(StorageActionKind.Search) && ShortcutDown(PluginConfig.SearchKey.Value))
 		{
 			storageActionEdges |= StorageActionEdges.KeyboardSearch;
 		}
@@ -106,7 +104,6 @@ internal sealed class StorageInputReader
 			return "none";
 		}
 		List<string> values = new List<string>();
-        Add(values, edges, StorageActionEdges.KeyboardSortPersonal, "keyboard:sort-personal-inventory");
 		Add(values, edges, StorageActionEdges.KeyboardSort, "keyboard:sort-opened-container");
 		Add(values, edges, StorageActionEdges.KeyboardStoreAll, "keyboard:store-all-opened-container");
 		Add(values, edges, StorageActionEdges.KeyboardQuickStack, "keyboard:quick-stack");
@@ -151,7 +148,7 @@ internal sealed class StorageInputReader
 
 	private static void LogRouteStatus(string route, string action, bool valid)
 	{
-		if (!valid)
+		if (!valid && !string.IsNullOrEmpty(action))
 		{
 			ManualLogSource log = Plugin.Log;
 			if (log != null)

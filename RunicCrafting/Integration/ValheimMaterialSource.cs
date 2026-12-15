@@ -11,8 +11,6 @@ namespace RunicCrafting.Integration
         private readonly float _distanceSquared;
         private readonly string[] _resourceIds;
         private readonly Func<bool> _eligibility;
-        private readonly Func<bool> _stillWritable;
-        private readonly Func<bool> _acquire;
 
         internal ValheimMaterialSource(
             string sourceId,
@@ -20,7 +18,7 @@ namespace RunicCrafting.Integration
             MaterialSourceKind kind,
             float distanceSquared,
             IEnumerable<string> resourceIds,
-            Func<bool> eligibility, Func<bool> stillWritable = null, Func<bool> acquire = null)
+            Func<bool> eligibility)
         {
             SourceId = sourceId ?? throw new ArgumentNullException(nameof(sourceId));
             _inventory = inventory ?? throw new ArgumentNullException(nameof(inventory));
@@ -28,20 +26,14 @@ namespace RunicCrafting.Integration
             _distanceSquared = distanceSquared;
             _resourceIds = new List<string>(resourceIds ?? throw new ArgumentNullException(nameof(resourceIds))).ToArray();
             _eligibility = eligibility ?? throw new ArgumentNullException(nameof(eligibility));
-            _stillWritable = stillWritable ?? eligibility;
-            _acquire = acquire ?? eligibility;
         }
 
         public string SourceId { get; }
-        internal bool IsEligible => !RunicAutomation.MutationGate.IsBlocked(_inventory) &&
-            !RunicAutomation.MutationGate.IsBlocked(SourceId) && _eligibility();
+        internal bool IsEligible => _eligibility();
 
         internal bool TryStageOne(Inventory destination, string resource,
-            Func<ItemDrop.ItemData, bool> permitted, out string reason)
-        {
-            reason = "source-unavailable";
-            return _acquire() && ManualItemTransfer.TryMoveOne(_inventory, destination, resource, _eligibility, permitted, out reason, _stillWritable);
-        }
+            Func<ItemDrop.ItemData, bool> permitted, out string reason) =>
+            ManualItemTransfer.TryMoveOne(_inventory, destination, resource, _eligibility, permitted, out reason);
 
         public MaterialSourceSnapshot Snapshot()
         {
@@ -58,53 +50,39 @@ namespace RunicCrafting.Integration
         {
             restoreToken = null;
             if (!IsEligible || quantity <= 0) return false;
-            RunicAutomation.MutationGate.Current?.Track(_inventory);
-            if (!_acquire()) return false;
-            // Ownership refresh may have replaced item references; reselect just this resource.
+            List<ItemDrop.ItemData> items = _inventory.GetAllItemsInGridOrder();
             var planned = new List<Removal>();
             int remaining = quantity;
-            foreach (var item in _inventory.GetAllItemsInGridOrder())
+            for (int index = 0; index < items.Count && remaining > 0; index++)
             {
-                if (remaining == 0) break;
+                ItemDrop.ItemData item = items[index];
                 if (!ValheimReflection.IsUsableRequirementItem(item, resourceId)) continue;
                 int take = Math.Min(item.m_stack, remaining);
-                planned.Add(new Removal(item, take)); remaining -= take;
+                planned.Add(new Removal(item, take));
+                remaining -= take;
             }
             if (remaining != 0) return false;
-            var token = new InventoryRestoreToken(_inventory);
-            bool drawer = Runic.Compatibility.ModdedContainerCompatibility.IsDrawerInventory(_inventory);
+            CraftingInventorySnapshot inventoryBackup;
+            try { inventoryBackup = new CraftingInventorySnapshot(_inventory); }
+            catch { return false; }
             try
             {
-                foreach (var removal in planned)
+                foreach (Removal removal in planned)
                 {
-                    if (!_inventory.ContainsItem(removal.Original) || removal.Original.m_stack < removal.Quantity)
-                    { token.Restore(); return false; }
-                    var copy = Runic.Compatibility.ModdedContainerCompatibility.TransferTemplate(_inventory, removal.Original).Clone();
-                    int before = removal.Original.m_stack;
-                    bool accepted;
-                    try { accepted = Remove(_inventory, removal.Original, removal.Quantity, drawer); }
-                    finally
+                    if (!_inventory.RemoveItem(removal.Original, removal.Quantity))
                     {
-                        // Native callbacks can throw after removal. Remember only the actual debit.
-                        int after = _inventory.ContainsItem(removal.Original) ? removal.Original.m_stack : 0;
-                        copy.m_stack = Math.Max(0, before - after);
-                        if (copy.m_stack > 0) token.Add(removal.Original, copy);
+                        ValheimReflection.RestoreInventory(_inventory, inventoryBackup);
+                        return false;
                     }
-                    if (!accepted || copy.m_stack != removal.Quantity)
-                    { token.Restore(); return false; }
                 }
-                if (drawer) ValheimReflection.NotifyInventoryChanged(_inventory);
             }
-            catch { token.Restore(); throw; }
-            restoreToken = token;
-            return true;
-        }
+            catch
+            {
+                ValheimReflection.RestoreInventory(_inventory, inventoryBackup);
+                throw;
+            }
 
-        internal static bool Remove(Inventory inventory, ItemDrop.ItemData item, int quantity, bool drawer)
-        {
-            if (!drawer) return inventory.RemoveItem(item, quantity);
-            if (item == null || !inventory.GetAllItems().Contains(item) || item.m_stack < quantity) return false;
-            item.m_stack -= quantity;
+            restoreToken = new InventoryRestoreToken(_inventory, inventoryBackup);
             return true;
         }
 
@@ -122,33 +100,28 @@ namespace RunicCrafting.Integration
 
         private sealed class InventoryRestoreToken : IMaterialRestoreToken
         {
-            private readonly Inventory inventory;
-            private readonly List<Tuple<ItemDrop.ItemData, ItemDrop.ItemData>> removed = new List<Tuple<ItemDrop.ItemData, ItemDrop.ItemData>>();
-            internal InventoryRestoreToken(Inventory inventory) { this.inventory = inventory; }
-            internal void Add(ItemDrop.ItemData original, ItemDrop.ItemData copy) => removed.Add(Tuple.Create(original, copy));
+            private readonly Inventory _inventory;
+            private readonly CraftingInventorySnapshot _snapshot;
+            private bool _active = true;
+
+            internal InventoryRestoreToken(
+                Inventory inventory,
+                CraftingInventorySnapshot snapshot)
+            {
+                _inventory = inventory;
+                _snapshot = snapshot;
+            }
+
             public bool Restore()
             {
-                bool ok = true;
-                foreach (var entry in removed)
+                if (!_active) return true;
+                try
                 {
-                    var original = entry.Item1; var copy = entry.Item2;
-                    if (copy.m_stack <= 0) continue;
-                    if (inventory.ContainsItem(original))
-                    {
-                        int fit = Math.Min(copy.m_stack, Math.Max(0, original.m_shared.m_maxStackSize - original.m_stack));
-                        original.m_stack += fit;
-                        copy.m_stack -= fit;
-                        ValheimReflection.NotifyInventoryChanged(inventory);
-                    }
-                    if (copy.m_stack > 0)
-                    {
-                        var attempt = copy.Clone();
-                        bool restored = inventory.AddItem(attempt, original.m_gridPos);
-                        copy.m_stack = restored ? 0 : attempt.m_stack;
-                        ok &= restored;
-                    }
+                    ValheimReflection.RestoreInventory(_inventory, _snapshot);
+                    _active = false;
+                    return true;
                 }
-                return ok;
+                catch { return false; }
             }
         }
     }

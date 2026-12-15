@@ -40,11 +40,11 @@ namespace RunicBuildCamera.Integration
             bool mainKeyPressed = toggle.MainKey != KeyCode.None && Input.GetKeyDown(toggle.MainKey);
             bool togglePressed = toggle.MainKey != KeyCode.None && toggle.IsDown();
             if (mainKeyPressed && !togglePressed)
-                ActivationFeedback(player, global::Runic.Localization.RunicText.Get("text_868e36f8c510") + toggle);
+                ActivationFeedback(player, "Shortcut modifiers do not match. Configured shortcut: " + toggle);
             if (!ConfigEnabled() || !_focused)
             {
                 if (togglePressed)
-                    ActivationFeedback(player, !ConfigEnabled() ? global::Runic.Localization.RunicText.Get("text_e1ab24965475") : global::Runic.Localization.RunicText.Get("text_4ea5638c368a"));
+                    ActivationFeedback(player, !ConfigEnabled() ? "Disabled in configuration (General.Enabled)." : "Game window does not have focus.");
                 Stop();
                 return;
             }
@@ -66,7 +66,7 @@ namespace RunicBuildCamera.Integration
                 else if (ValheimAdapter.CanTakeInput(player))
                     TryStart(player);
                 else
-                    ActivationFeedback(player, global::Runic.Localization.RunicText.Get("text_f46af67108b2"));
+                    ActivationFeedback(player, "Input is blocked. Close menus, chat, console and the build search field; wait for spawning or teleporting to finish.");
                 return;
             }
 
@@ -198,13 +198,13 @@ namespace RunicBuildCamera.Integration
         {
             if (!ValheimAdapter.IsBuildToolEquipped(player))
             {
-                ActivationFeedback(player, global::Runic.Localization.RunicText.Get("text_aad211031f8b"));
+                ActivationFeedback(player, "Equip a hammer or building tool and enter placement mode first.");
                 return;
             }
             GameCamera camera = GameCamera.instance;
             if (camera == null)
             {
-                ActivationFeedback(player, global::Runic.Localization.RunicText.Get("text_2e15e203e13d"));
+                ActivationFeedback(player, "The game camera is not available yet.");
                 return;
             }
 
@@ -215,14 +215,14 @@ namespace RunicBuildCamera.Integration
                 camera.transform.position,
                 camera.transform.rotation,
                 range);
-            ActivationFeedback(player, global::Runic.Localization.RunicText.Get("text_3691699c3e79"));
+            ActivationFeedback(player, "On. Close the piece-selection menu to move the camera.");
         }
 
         private static void ActivationFeedback(Player player, string message)
         {
             Diagnostics.Info("Build camera: " + message);
             if (player != null)
-                player.Message(MessageHud.MessageType.TopLeft, global::Runic.Localization.RunicText.Get("text_5a7920bb73fd") + message);
+                player.Message(MessageHud.MessageType.TopLeft, "Build camera: " + message);
         }
 
         private static CameraPose StepCamera(BuildCameraSession session, float deltaTime)

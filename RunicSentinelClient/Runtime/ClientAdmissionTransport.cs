@@ -64,21 +64,21 @@ namespace RunicSentinelClient.Runtime
                 if (!TryReadInviteSecretKey(out string inviteSecretKey))
                 {
                     BlockLocked(network, peer, rpc);
-                    Notify(_warning, global::Runic.Localization.RunicText.Get("text_fa3bfcf34dd5"));
+                    Notify(_warning, "Sentinel Client could not capture Valheim's invite secret.");
                     return false;
                 }
                 int rpcKey = StableHash(AdmissionProtocolV2.DirectRpcName);
                 if (!TryGetFunctionMap(rpc, out IDictionary functions))
                 {
                     BlockLocked(network, peer, rpc);
-                    Notify(_warning, global::Runic.Localization.RunicText.Get("text_965172dfe6a8"));
+                    Notify(_warning, "Sentinel Client could not access the direct RPC registry.");
                     return false;
                 }
                 if (functions.Contains(rpcKey))
                 {
                     BlockLocked(network, peer, rpc);
                     Notify(_warning,
-                        global::Runic.Localization.RunicText.Get("text_47ce59380df7"));
+                        "Sentinel Client left the direct RPC with its existing Sentinel responder.");
                     return false;
                 }
                 try
@@ -90,7 +90,7 @@ namespace RunicSentinelClient.Runtime
                         rpc.Unregister(AdmissionProtocolV2.DirectRpcName);
                         BlockLocked(network, peer, rpc);
                         Notify(_warning,
-                            global::Runic.Localization.RunicText.Get("text_80678fbd62f4"));
+                            "Sentinel Client could not verify its direct RPC registration.");
                         return false;
                     }
                     _network = network;
@@ -100,7 +100,7 @@ namespace RunicSentinelClient.Runtime
                     _nativeHandshakeSecret = inviteSecretKey;
                     ResetExchangeLocked();
                     Notify(_information,
-                        global::Runic.Localization.RunicText.Get("text_256802b36bf6"));
+                        "Sentinel Client bound its admission handler before native peer admission.");
                     return true;
                 }
                 catch (Exception exception)
@@ -113,7 +113,7 @@ namespace RunicSentinelClient.Runtime
                     catch { }
                     BlockLocked(network, peer, rpc);
                     Notify(_warning,
-                        global::Runic.Localization.RunicText.Get("text_f5547dddf418") +
+                        "Sentinel Client direct RPC registration failed safely (" +
                         exception.GetType().Name + ").");
                     return false;
                 }
@@ -166,7 +166,7 @@ namespace RunicSentinelClient.Runtime
             {
                 lock (_gate)
                     if (ReferenceEquals(_challenge, challenge)) _challenge = null;
-                Notify(_warning, global::Runic.Localization.RunicText.Get("text_3154b686bf87") + challengeFailure + ".");
+                Notify(_warning, "Sentinel admission challenge was rejected: " + challengeFailure + ".");
                 return;
             }
             if (!_profiles.TryGet(out AdmissionClientProfile profile, out string profileStatus))
@@ -185,7 +185,7 @@ namespace RunicSentinelClient.Runtime
                 }
                 if (reportFailure)
                     Notify(_warning,
-                        global::Runic.Localization.RunicText.Get("text_4b41a28d971b") +
+                        "Sentinel Client could not answer the admission challenge (" +
                         profileStatus + ").");
                 return;
             }
@@ -201,7 +201,7 @@ namespace RunicSentinelClient.Runtime
             catch (Exception exception)
             {
                 Notify(_warning,
-                    global::Runic.Localization.RunicText.Get("text_6bb69ccb1357") +
+                    "Sentinel admission report creation failed safely (" +
                     exception.GetType().Name + ").");
                 return;
             }
@@ -227,8 +227,8 @@ namespace RunicSentinelClient.Runtime
                     AdmissionProtocolV2.DirectRpcName,
                     new object[] { new ZPackage(encoded) });
                 Notify(_information,
-                    global::Runic.Localization.RunicText.Get("text_7e3fa6436397") +
-                    profile.Plugins.Count + global::Runic.Localization.RunicText.Get("text_24c65f4c73bd"));
+                    "Sentinel Client submitted an admission profile report (" +
+                    profile.Plugins.Count + " plugins).");
             }
             catch (Exception exception)
             {
@@ -236,7 +236,7 @@ namespace RunicSentinelClient.Runtime
                     if (string.Equals(_sentRequestId, challenge.RequestId, StringComparison.Ordinal))
                         _sentRequestId = string.Empty;
                 Notify(_warning,
-                    global::Runic.Localization.RunicText.Get("text_f441b5e60c09") +
+                    "Sentinel admission report send failed safely (" +
                     exception.GetType().Name + ").");
             }
         }
@@ -279,7 +279,7 @@ namespace RunicSentinelClient.Runtime
                 !AdmissionProtocolV2.IsChallengeCurrent(
                     challenge, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out failure))
             {
-                Notify(_warning, global::Runic.Localization.RunicText.Get("text_3154b686bf87") + failure + ".");
+                Notify(_warning, "Sentinel admission challenge was rejected: " + failure + ".");
                 return;
             }
             bool newRequest;
@@ -293,7 +293,7 @@ namespace RunicSentinelClient.Runtime
                 _sentRequestId = string.Empty;
             }
             if (newRequest)
-                Notify(_information, global::Runic.Localization.RunicText.Get("text_77a95578092e"));
+                Notify(_information, "Sentinel Client received an admission challenge.");
         }
 
         private void ReceiveDecision(ZRpc rpc, byte[] bytes)
@@ -303,7 +303,7 @@ namespace RunicSentinelClient.Runtime
                 !AdmissionProtocolV2.IsDecisionFresh(
                     decision, DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
             {
-                Notify(_warning, global::Runic.Localization.RunicText.Get("text_862b290fb35b") + failure + ".");
+                Notify(_warning, "Sentinel admission decision was rejected: " + failure + ".");
                 return;
             }
 
@@ -331,10 +331,10 @@ namespace RunicSentinelClient.Runtime
 
             if (decision.Accepted)
                 Notify(_information,
-                    global::Runic.Localization.RunicText.Get("text_cfad5f821987") + decision.ReasonCode + ").");
+                    "Sentinel admission accepted (" + decision.ReasonCode + ").");
             else
                 Notify(_warning,
-                    global::Runic.Localization.RunicText.Get("text_2d3f4fc3053f") + decision.ReasonCode + ").");
+                    "Sentinel admission denied (" + decision.ReasonCode + ").");
 
             if (!resume) return;
             try
@@ -358,7 +358,7 @@ namespace RunicSentinelClient.Runtime
             catch (Exception exception)
             {
                 Notify(_warning,
-                    global::Runic.Localization.RunicText.Get("text_66337c067689") +
+                    "Sentinel could not resume the native handshake (" +
                     exception.GetType().Name + ").");
             }
         }

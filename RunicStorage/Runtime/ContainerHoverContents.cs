@@ -120,7 +120,7 @@ internal static class ContainerHoverContents
 		}
 		Player localPlayer = Player.m_localPlayer;
 		ConfigEntry<bool> enabled = PluginConfig.Enabled;
-		bool flag = enabled != null && enabled.Value && (PluginConfig.ShowContentsOnHover?.Value ?? false);
+		bool flag = enabled != null && enabled.Value && (PluginConfig.ShowContentsOnHover?.Value ?? false) && PluginConfig.OverlayVisible;
 		if (!flag || (Object)(object)localPlayer == (Object)null || !((Behaviour)container).isActiveAndEnabled || (int)container.m_privacy == 0 || IsBusy(container, null))
 		{
 			return;
@@ -311,7 +311,7 @@ internal static class ContainerHoverContents
 				if (enabled != null && enabled.Value)
 				{
 					ConfigEntry<bool> showContentsOnHover = PluginConfig.ShowContentsOnHover;
-					if (showContentsOnHover != null && showContentsOnHover.Value && !((Object)(object)Player.m_localPlayer != (Object)(object)expectedPlayer) && !((Object)(object)expectedPlayer == (Object)null) && ((Behaviour)container).isActiveAndEnabled && (int)container.m_privacy != 0 && !Loading.Invoke(container))
+					if (showContentsOnHover != null && showContentsOnHover.Value && PluginConfig.OverlayVisible && !((Object)(object)Player.m_localPlayer != (Object)(object)expectedPlayer) && !((Object)(object)expectedPlayer == (Object)null) && ((Behaviour)container).isActiveAndEnabled && (int)container.m_privacy != 0 && !Loading.Invoke(container))
 					{
 						Vector3 position = ((Component)container).transform.position;
 						Vector3 val4 = position - ((Component)expectedPlayer).transform.position;
@@ -385,7 +385,6 @@ internal static class ContainerHoverContents
 
 	private static bool IsBusy(Container container, ZDO zdo)
 	{
-        if (RunicAutomation.Operations.InventoryOperationNetwork.Ready && RunicAutomation.Operations.NetworkInventoryAccess.Descriptor(zdo) != null) return false;
 		if ((Object)(object)container == (Object)null || container.IsInUse() || ((Object)(object)container.m_wagon != (Object)null && container.m_wagon.InUse()))
 		{
 			return true;
@@ -471,7 +470,7 @@ internal static class ContainerHoverContents
 	{
 		if (!HoverLabelPolicy.TryPrepareLocalizationToken(item?.m_shared?.m_name, out var token))
 		{
-			return HoverLabelPolicy.NormalizeDisplayLabel(fallback, global::Runic.Localization.RunicText.Get("text_652bcc3a4784"));
+			return HoverLabelPolicy.NormalizeDisplayLabel(fallback, "Item");
 		}
 		try
 		{

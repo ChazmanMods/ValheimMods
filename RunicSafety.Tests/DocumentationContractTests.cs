@@ -49,7 +49,7 @@ namespace RunicSafety.Tests
                 File.ReadAllText(TestPaths.Safety("manifest.json")));
             JsonElement root = document.RootElement;
             TestAssert.Equal("RunicSafety", root.GetProperty("name").GetString());
-            TestAssert.Equal("1.0.5", root.GetProperty("version_number").GetString());
+            TestAssert.Equal("1.0.8", root.GetProperty("version_number").GetString());
             TestAssert.SequenceEqual(
                 new[] { "denikson-BepInExPack_Valheim-5.4.2350" },
                 root.GetProperty("dependencies").EnumerateArray().Select(item => item.GetString()));

@@ -37,9 +37,12 @@ namespace RunicPortals.Tests
             }
         }
 
-        private static void VersionGateAcceptsOnlyAuditedBuilds()
+        private static void CompatibilityUsesApiContracts()
         {
-            if (ValheimContracts.AuditedGameVersion != "1.0.15") throw new Exception("Unexpected audited platform contract.");
+            True(ValheimContracts.Initialize(out string problem), problem);
+            // Version labels cannot participate in initialization's acceptance decision.
+            string source = File.ReadAllText(Path.Combine(RepositoryRoot(), "RunicPortals", "Integration", "ValheimContracts.cs"));
+            True(!source.Contains("IsSupportedVersion"));
         }
 
         private static int Main()
@@ -52,7 +55,7 @@ namespace RunicPortals.Tests
                 ("DeclinePersistsOnlyInviteesOwnInvitation", DeclinePersistsOnlyInviteesOwnInvitation),
                 ("StalePopupCannotAcceptReplacementInvitation", StalePopupCannotAcceptReplacementInvitation),
                 ("NativeInvitationDialogContractsAndInputProtection", NativeInvitationDialogContractsAndInputProtection),
-                ("VersionGateAcceptsOnlyAuditedBuilds", VersionGateAcceptsOnlyAuditedBuilds),
+                ("CompatibilityUsesApiContracts", CompatibilityUsesApiContracts),
                 ("ParserKeepsPublicPrivateAndGroupFormats", ParserKeepsPublicPrivateAndGroupFormats),
                 ("InstalledValheimContractsInitialize", InstalledValheimContractsInitialize),
                 ("InstalledMapMutationHooksExist", InstalledMapMutationHooksExist),
@@ -70,8 +73,13 @@ namespace RunicPortals.Tests
                 ("SignedGroupMembersKeepPortalPermissionBoundaries", SignedGroupMembersKeepPortalPermissionBoundaries),
                 ("GroupIdentityFailureRepliesWithoutMembershipDisclosure", GroupIdentityFailureRepliesWithoutMembershipDisclosure),
                 ("CompatibleGroupStoreUsesExistingFormat", CompatibleGroupStoreUsesExistingFormat),
-                ("DirectoryIncludesAuthorizedNetworks", DirectoryIncludesAuthorizedNetworks),
-                ("RouteAllowsAuthorizedCrossNetwork", RouteAllowsAuthorizedCrossNetwork),
+                ("DirectoryIncludesAllAuthorizedNetworks", DirectoryIncludesAllAuthorizedNetworks),
+                ("RoutesAcrossAuthorizedNetworks", RoutesAcrossAuthorizedNetworks),
+                ("ExpandedDirectoryPreservesPermissionsAndAvailability", ExpandedDirectoryPreservesPermissionsAndAvailability),
+                ("PickerCanListMoreThan128Destinations", PickerCanListMoreThan128Destinations),
+                ("StandardPairIsDestinationOnly", StandardPairIsDestinationOnly),
+                ("AllNetworkTravelUsesCurrentMembership", AllNetworkTravelUsesCurrentMembership),
+                ("PickerProtectionNativeContracts", PickerProtectionNativeContracts),
                 ("OneWayRequiresAcknowledgement", OneWayRequiresAcknowledgement),
                 ("PublicPolicyDefaultsToTravelAndOwnerEdit", PublicPolicyDefaultsToTravelAndOwnerEdit),
                 ("PrivatePolicyRequiresRecordedOwner", PrivatePolicyRequiresRecordedOwner),
@@ -106,10 +114,11 @@ namespace RunicPortals.Tests
                 catch (Exception exception)
                 {
                     System.Console.WriteLine("FAIL " + name + ": " + exception.Message);
+                    return 1;
                 }
             }
             System.Console.WriteLine(passed + "/" + tests.Length + " tests passed.");
-            return passed == tests.Length ? 0 : 1;
+            return 0;
         }
 
         private static void InstalledValheimContractsInitialize()
@@ -524,34 +533,139 @@ namespace RunicPortals.Tests
             }
         }
 
-        private static void DirectoryIncludesAuthorizedNetworks()
+        private static void DirectoryIncludesAllAuthorizedNetworks()
         {
             var graph = new PortalGraph(new[]
             {
-                Endpoint("a", "Alpha", "home", true, true),
-                Endpoint("b", "Beta", "home", true, true),
-                Endpoint("c", "Elsewhere", "HOME", true, true)
+                Endpoint("a", "Alpha", "home", true, true, PortalNetworkKind.Personal),
+                Endpoint("b", "Beta", "home", true, true, PortalNetworkKind.Personal),
+                Endpoint("c", "Public", "HOME", true, true),
+                Endpoint("d", "Private elsewhere", "HOME", true, true, PortalNetworkKind.Personal),
+                Endpoint("e", "Group elsewhere", "other", true, true, PortalNetworkKind.Group),
+                Endpoint("f", "Depart only", "other", false, true),
+                Endpoint("g", "Beta", "other", true, true)
             }, 8);
-            PortalDirectoryResult result = graph.Query(
-                new PortalDirectoryQuery("valheim.player:1", "a", "home"),
-                new AllowAll());
+            var query = new PortalDirectoryQuery("valheim.player:1", "a", "home");
+            PortalDirectoryResult result = graph.Query(query, new AllowAll());
             Equal(RouteStopCode.Ready, result.StopCode);
-            Equal(2, result.Entries.Count);
-            True(result.Entries.Any(entry => entry.PortalId == "b"));
-            True(result.Entries.Any(entry => entry.PortalId == "c"));
+            Equal("d,c,b,g,e", string.Join(",", result.Entries.Select(entry => entry.PortalId)));
+            True(result.Entries.Single(entry => entry.PortalId == "b").DuplicateName);
+            Equal(RouteStopCode.DuplicateName, graph.ResolveName(query, "Beta", new AllowAll()).StopCode);
+            var limited = graph.Query(new PortalDirectoryQuery(
+                "valheim.player:1", "a", "home", "", 1), new AllowAll());
+            True(limited.Truncated);
+            Equal(1, limited.Entries.Count);
+            var searched = graph.Query(new PortalDirectoryQuery(
+                "valheim.player:1", "a", "home", "Public"), new AllowAll());
+            Equal("c", searched.Entries.Single().PortalId);
         }
 
-        private static void RouteAllowsAuthorizedCrossNetwork()
+        private static void RoutesAcrossAuthorizedNetworks()
         {
             var graph = new PortalGraph(new[]
             {
-                Endpoint("a", "Alpha", "home", true, true),
-                Endpoint("b", "Beta", "other", true, true)
+                Endpoint("a", "Alpha", "home", true, true, PortalNetworkKind.Personal),
+                Endpoint("b", "Beta", "other", true, true),
+                Endpoint("c", "Gamma", "third", true, true)
             }, 8);
+            var access = new AllowAll();
+            Equal(RouteStopCode.Ready, graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "a", "b", TravelPolicyState.Allowed, false), access).StopCode);
             RoutePlan plan = graph.Plan(new RoutePlanRequest(
-                "valheim.player:1", "a", "b", TravelPolicyState.Allowed, true),
-                new AllowAll());
-            Equal(RouteStopCode.Ready, plan.StopCode);
+                "valheim.player:1", "a", "b", TravelPolicyState.Allowed, true), access);
+            True(plan.IsReady && !plan.IsOneWay);
+            Equal(RouteStopCode.Ready, graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "b", "a", TravelPolicyState.Allowed, true), access).StopCode);
+            RoutePlan publicRoute = graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "b", "c", TravelPolicyState.Allowed, false), access);
+            True(publicRoute.IsReady && !publicRoute.IsOneWay);
+            Equal(RouteStopCode.StaleSelection, graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "b", "c", TravelPolicyState.Allowed, true, 2, 1), access).StopCode);
+            Equal(RouteStopCode.RestrictedItems, graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "b", "c", TravelPolicyState.RestrictedItems, true), access).StopCode);
+        }
+
+        private static void ExpandedDirectoryPreservesPermissionsAndAvailability()
+        {
+            var endpoints = new List<PortalEndpoint>
+            {
+                Endpoint("source", "Source", "home", true, true),
+                PolicyEndpoint(PortalNetworkKind.Personal, "valheim.player:2", PortalAccessProfile.PrivateNetwork, "private"),
+                PolicyEndpoint(PortalNetworkKind.Group, "valheim.player:1", PortalAccessProfile.ForGroup("group:" + Guid.NewGuid().ToString("N")), "group")
+            };
+            foreach (PortalOnlineState state in new[] { PortalOnlineState.Online, PortalOnlineState.Offline,
+                         PortalOnlineState.Disabled, PortalOnlineState.Destroyed, PortalOnlineState.Stale })
+                endpoints.Add(new PortalEndpoint(state.ToString(), PortalMode.Network, state.ToString(), "other",
+                    PortalNetworkKind.Public, "valheim.player:2", "Owner", state, true, true,
+                    PortalAccessProfile.PublicNetwork, 1));
+            endpoints.Add(new PortalEndpoint("vanilla", PortalMode.StandardPair, "Pair", "",
+                PortalNetworkKind.Public, "valheim.player:2", "Owner", PortalOnlineState.Online,
+                true, true, PortalAccessProfile.PublicNetwork, 1));
+            var graph = new PortalGraph(endpoints, 16);
+            var permissions = new PortalPermissionAdapter(null);
+            var result = graph.Query(new PortalDirectoryQuery("valheim.player:1", "source", "home"), permissions);
+            Equal("vanilla,Online", string.Join(",", result.Entries.Select(entry => entry.PortalId)));
+            var offline = graph.Query(new PortalDirectoryQuery(
+                "valheim.player:1", "source", "home", "", 128, true), permissions);
+            Equal(3, offline.Entries.Count);
+            Equal(RouteStopCode.NotFoundOrUnauthorized, graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "source", "private", TravelPolicyState.Allowed, true), permissions).StopCode);
+        }
+
+        private static void PickerCanListMoreThan128Destinations()
+        {
+            var endpoints = new List<PortalEndpoint> { Endpoint("source", "Source", "home", true, true) };
+            for (int i = 0; i < 200; i++) endpoints.Add(Endpoint("p" + i, "Portal " + i, "other", true, true));
+            var result = new PortalGraph(endpoints, 256).Query(new PortalDirectoryQuery(
+                "valheim.player:1", "source", "home", "", PortalContractLimits.MaximumDirectoryResults), new AllowAll());
+            Equal(200, result.Entries.Count);
+            False(result.Truncated);
+        }
+
+        private static void StandardPairIsDestinationOnly()
+        {
+            var vanilla = new PortalEndpoint("pair", PortalMode.StandardPair, "Vanilla", "",
+                PortalNetworkKind.Public, "", "", PortalOnlineState.Online,
+                true, false, PortalAccessProfile.PublicNetwork, 0);
+            var graph = new PortalGraph(new[] { Endpoint("a", "Home", "home", true, true), vanilla }, 8);
+            var access = new PortalPermissionAdapter(null);
+            Equal(RouteStopCode.OneWayWarningRequired, graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "a", "pair", TravelPolicyState.Allowed, false), access).StopCode);
+            True(graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "a", "pair", TravelPolicyState.Allowed, true), access).IsReady);
+            Equal(RouteStopCode.SourceUnavailable, graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "pair", "a", TravelPolicyState.Allowed, true), access).StopCode);
+        }
+
+        private static void AllNetworkTravelUsesCurrentMembership()
+        {
+            const string group = "group:12345678901234567890123456789012";
+            var groups = new GroupMemberships();
+            groups.Add(group, 1);
+            var access = new PortalPermissionAdapter(groups);
+            var graph = new PortalGraph(new[] {
+                Endpoint("source", "Source", "different", true, true),
+                PolicyEndpoint(PortalNetworkKind.Personal, "valheim.player:1", PortalAccessProfile.PrivateNetwork, "mine"),
+                PolicyEndpoint(PortalNetworkKind.Personal, "valheim.player:2", PortalAccessProfile.PrivateNetwork, "theirs"),
+                PolicyEndpoint(PortalNetworkKind.Group, "valheim.player:2", PortalAccessProfile.ForGroup(group), "group")
+            }, 8);
+            var query = new PortalDirectoryQuery("valheim.player:1", "source", "different");
+            Equal(2, graph.Query(query, access).Entries.Count);
+            True(graph.Plan(new RoutePlanRequest("valheim.player:1", "source", "group",
+                TravelPolicyState.Allowed, false), access).IsReady);
+            groups.Available = false;
+            Equal("mine", graph.Query(query, access).Entries.Single().PortalId);
+            Equal(RouteStopCode.NotFoundOrUnauthorized, graph.Plan(new RoutePlanRequest(
+                "valheim.player:1", "source", "group", TravelPolicyState.Allowed, true), access).StopCode);
+        }
+
+        private static void PickerProtectionNativeContracts()
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            True(typeof(Character).GetMethod("RPC_Damage", flags, null,
+                new[] { typeof(long), typeof(HitData) }, null) != null);
+            True(typeof(Character).GetMethod("ApplyDamage", flags, null,
+                new[] { typeof(HitData), typeof(bool), typeof(bool), typeof(HitData.DamageModifier) }, null) != null);
         }
 
         private static void OneWayRequiresAcknowledgement()
@@ -759,8 +873,8 @@ namespace RunicPortals.Tests
         private static void ManifestHasOnlyBepInEx()
         {
             string manifest = File.ReadAllText(Path.Combine(ProjectRoot(), "manifest.json"));
-            Contains(manifest, "\"version_number\": \"1.2.10\"");
-            Equal("1.2.10", Plugin.Version);
+            Contains(manifest, "\"version_number\": \"1.2.9\"");
+            Equal("1.2.9", Plugin.Version);
             Contains(manifest, "denikson-BepInExPack_Valheim-5.4.2350");
             Reject(manifest, "RunicCore", "RunicPersistence", "RunicPermissions", "RunicTransactions");
         }
@@ -884,12 +998,13 @@ namespace RunicPortals.Tests
             string name,
             string network,
             bool arrives,
-            bool departs) => new PortalEndpoint(
+            bool departs,
+            PortalNetworkKind kind = PortalNetworkKind.Public) => new PortalEndpoint(
             id,
             PortalMode.Network,
             name,
             network,
-            PortalNetworkKind.Public,
+            kind,
             "valheim.player:1",
             "Owner",
             PortalOnlineState.Online,

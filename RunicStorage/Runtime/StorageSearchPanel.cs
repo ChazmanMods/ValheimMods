@@ -72,6 +72,7 @@ namespace RunicStorage.Runtime
 
         internal void Tick()
         {
+            if (!PluginConfig.IsActionEnabled(StorageActionKind.Search)) { Close(); return; }
             if (!_open) return;
             RenewCursorLease();
             EnsureNativeView(false);
@@ -695,7 +696,7 @@ namespace RunicStorage.Runtime
         private void Update()
         {
             if (_stopping) return;
-            if (Time.unscaledTime >= _expiresAt)
+            if (!PluginConfig.IsActionEnabled(StorageActionKind.Search) || Time.unscaledTime >= _expiresAt)
             {
                 StopHighlight();
                 return;

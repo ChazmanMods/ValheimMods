@@ -105,301 +105,301 @@ namespace QuietBuildRotation
                 "General",
                 "Enabled",
                 true,
-                global::Runic.Localization.RunicText.Get("text_686cd5312a0d"));
+                "Master client-side enable for Runic placement manipulation and orientation hints.");
             RequirePrecisionMode = config.Bind(
                 "General",
                 "RequirePrecisionMode",
                 true,
-                global::Runic.Localization.RunicText.Get("text_593e5f623381"));
+                "When true (recommended), Runic transforms and utilities activate only after the explicit PrecisionModeToggle while building.");
             WheelBindingSchemaVersion = config.Bind(
                 "Compatibility",
                 "WheelBindingSchemaVersion",
                 0,
-                global::Runic.Localization.RunicText.Get("text_381ef2b5ee71"));
+                "Internal one-time wheel-binding migration marker. Leave this value unchanged.");
 
             YawWheelChord = BindWheelChord(
                 config,
                 "YawWheelChord",
                 new KeyboardShortcut(KeyCode.None),
-                global::Runic.Localization.RunicText.Get("text_3c8d78f45760"));
+                "Selector chord held while scrolling for normal yaw. None means wheel alone. Keys absent from every rotation selector are transparent.");
             PitchWheelChord = BindWheelChord(
                 config,
                 "PitchWheelChord",
                 new KeyboardShortcut(KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_341839140f70"));
+                "Selector chord held while scrolling for normal pitch. Keys absent from every rotation selector are transparent.");
             RollWheelChord = BindWheelChord(
                 config,
                 "RollWheelChord",
                 new KeyboardShortcut(KeyCode.LeftShift),
-                global::Runic.Localization.RunicText.Get("text_88403d015643"));
+                "Complete selector chord held while scrolling for normal roll. The configured pitch chord may also be held; roll wins.");
             FineYawWheelChord = BindWheelChord(
                 config,
                 "FineYawWheelChord",
                 new KeyboardShortcut(KeyCode.V),
-                global::Runic.Localization.RunicText.Get("text_08e4af7bc38f"));
+                "Selector chord held while scrolling for fine yaw. Keys absent from every rotation selector are transparent. None disables this chord.");
             FinePitchWheelChord = BindWheelChord(
                 config,
                 "FinePitchWheelChord",
                 new KeyboardShortcut(KeyCode.V, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_337d41b9d1a7"));
+                "Selector chord held while scrolling for fine pitch. Keys absent from every rotation selector are transparent. None disables this chord.");
             FineRollWheelChord = BindWheelChord(
                 config,
                 "FineRollWheelChord",
                 new KeyboardShortcut(KeyCode.V, KeyCode.LeftShift),
-                global::Runic.Localization.RunicText.Get("text_d20c1bddc354"));
+                "Complete selector chord held while scrolling for fine roll. The configured fine-pitch chord may also be held; roll wins. None disables this chord.");
 
             MatchRotation = config.Bind(
                 "Controls - Actions",
                 "MatchRotation",
                 new KeyboardShortcut(KeyCode.Keypad0),
-                global::Runic.Localization.RunicText.Get("text_b0c791cfce88"));
+                "Press this complete key combination to copy the aimed-at build piece's exact rotation.");
             MatchPitch = config.Bind(
                 "Controls - Actions",
                 "MatchPitch",
                 new KeyboardShortcut(KeyCode.Keypad1),
-                global::Runic.Localization.RunicText.Get("text_3b7629265310"));
+                "Press this complete key combination to copy only the aimed-at build piece's pitch.");
             MatchRoll = config.Bind(
                 "Controls - Actions",
                 "MatchRoll",
                 new KeyboardShortcut(KeyCode.Keypad2),
-                global::Runic.Localization.RunicText.Get("text_e19640ed7d6d"));
+                "Press this complete key combination to copy only the aimed-at build piece's roll.");
             MatchYaw = config.Bind(
                 "Controls - Actions",
                 "MatchYaw",
                 new KeyboardShortcut(KeyCode.Keypad3),
-                global::Runic.Localization.RunicText.Get("text_e3b0031d47ac"));
+                "Press this complete key combination to copy only the aimed-at build piece's yaw.");
             MatchPositionX = config.Bind(
                 "Controls - Actions", "MatchPositionX",
                 new KeyboardShortcut(KeyCode.Keypad4),
-                global::Runic.Localization.RunicText.Get("text_969a1ec228f6"));
+                "Copy only the aimed piece's world X position and hold it through vanilla validation.");
             MatchPositionY = config.Bind(
                 "Controls - Actions", "MatchPositionY",
                 new KeyboardShortcut(KeyCode.Keypad5),
-                global::Runic.Localization.RunicText.Get("text_49d70f25d41a"));
+                "Copy only the aimed piece's world Y position and hold it through vanilla validation.");
             MatchPositionZ = config.Bind(
                 "Controls - Actions", "MatchPositionZ",
                 new KeyboardShortcut(KeyCode.Keypad6),
-                global::Runic.Localization.RunicText.Get("text_152ae390a3fc"));
+                "Copy only the aimed piece's world Z position and hold it through vanilla validation.");
             MatchPosition = config.Bind(
                 "Controls - Actions", "MatchPosition",
                 new KeyboardShortcut(KeyCode.Keypad7),
-                global::Runic.Localization.RunicText.Get("text_20fc45da7f7e"));
+                "Copy the aimed piece's complete world position without copying rotation or scale.");
             MatchTransform = config.Bind(
                 "Controls - Actions", "MatchTransform",
                 new KeyboardShortcut(KeyCode.Keypad8),
-                global::Runic.Localization.RunicText.Get("text_7a7414cf3c26"));
+                "Copy the aimed piece's complete position and rotation without copying ownership, damage, or scale.");
             MatchSnapSide = config.Bind(
                 "Controls - Actions", "MatchSnapSide",
                 new KeyboardShortcut(KeyCode.Keypad9),
-                global::Runic.Localization.RunicText.Get("text_a6ecca97892b"));
+                "Lock the currently validated vanilla source/target snap pair with opposed normals and matching tangent.");
             RepeatTransform = config.Bind(
                 "Controls - Actions", "RepeatTransform",
                 new KeyboardShortcut(KeyCode.KeypadPeriod),
-                global::Runic.Localization.RunicText.Get("text_f992e7fdf7fe"));
+                "Apply the bounded relative position/rotation pattern from the two most recent committed placements.");
             ResetPitch = config.Bind(
                 "Controls - Axis Reset", "ResetPitch",
                 new KeyboardShortcut(KeyCode.Keypad1, KeyCode.LeftShift),
-                global::Runic.Localization.RunicText.Get("text_4e236f0f08c8"));
+                "Reset only pitch to the current vanilla placement base.");
             ResetRoll = config.Bind(
                 "Controls - Axis Reset", "ResetRoll",
                 new KeyboardShortcut(KeyCode.Keypad2, KeyCode.LeftShift),
-                global::Runic.Localization.RunicText.Get("text_bf503ab4dd93"));
+                "Reset only roll to the current vanilla placement base.");
             ResetYaw = config.Bind(
                 "Controls - Axis Reset", "ResetYaw",
                 new KeyboardShortcut(KeyCode.Keypad3, KeyCode.LeftShift),
-                global::Runic.Localization.RunicText.Get("text_ddcc6b33d257"));
+                "Reset only yaw to the current vanilla placement base.");
             ResetSway = config.Bind(
                 "Controls - Axis Reset", "ResetSway",
                 new KeyboardShortcut(KeyCode.Keypad4, KeyCode.LeftShift),
-                global::Runic.Localization.RunicText.Get("text_73c1e6b04b3c"));
+                "Reset only sway/X movement and its X position match.");
             ResetHeave = config.Bind(
                 "Controls - Axis Reset", "ResetHeave",
                 new KeyboardShortcut(KeyCode.Keypad5, KeyCode.LeftShift),
-                global::Runic.Localization.RunicText.Get("text_77d5a3a865e7"));
+                "Reset only heave/Y movement and its Y position match.");
             ResetSurge = config.Bind(
                 "Controls - Axis Reset", "ResetSurge",
                 new KeyboardShortcut(KeyCode.Keypad6, KeyCode.LeftShift),
-                global::Runic.Localization.RunicText.Get("text_baa2395294a3"));
+                "Reset only surge/Z movement and its Z position match.");
             PrecisionModeToggle = config.Bind(
                 "Controls - Actions", "PrecisionModeToggle",
                 new KeyboardShortcut(KeyCode.P),
-                global::Runic.Localization.RunicText.Get("text_b2e2c85df348"));
+                "Explicitly toggle precision mode for the current hammer placement session.");
             RotationFrameToggle = config.Bind(
                 "Controls - Actions", "RotationFrameToggle",
                 new KeyboardShortcut(KeyCode.F4),
-                global::Runic.Localization.RunicText.Get("text_8c4fbf900f6b"));
+                "Press once to switch World/Local rotation axes while precision building. No hold required.");
             RotationReferenceFrame = config.Bind(
                 "Rotation", "ReferenceFrame", PlacementReferenceFrame.Local,
-                global::Runic.Localization.RunicText.Get("text_566ea73df41d"));
+                "Local rotates around the piece's own axes; World uses fixed world axes. The toggle saves this choice and never changes the current pose.");
             AxisGuides = config.Bind(
                 "Controls - Actions",
                 "AxisGuides",
                 new KeyboardShortcut(KeyCode.G),
-                global::Runic.Localization.RunicText.Get("text_7a79ac6ac181") +
-                global::Runic.Localization.RunicText.Get("text_c0850b137c0b") +
-                global::Runic.Localization.RunicText.Get("text_45f0113b3c17") +
-                global::Runic.Localization.RunicText.Get("text_ef8dce7b206c") +
-                global::Runic.Localization.RunicText.Get("text_29f8f8461c85"));
+                "Hold this complete key combination to show the placement's selected rotation-axis guides. " +
+                "Every listed key is required, while other rotation controls may be held at the " +
+                "same time. The guides hide immediately when the chord is released or placement " +
+                "input is gated. Valheim's overlapping G radial action is suppressed only while " +
+                "an eligible placement actively owns this guide chord.");
             Reset = config.Bind(
                 "Controls - Actions",
                 "Reset",
                 new KeyboardShortcut(KeyCode.F10),
-                global::Runic.Localization.RunicText.Get("text_4789fbc5e2c9"));
+                "Press this complete key combination to clear the Runic rotation and translation.");
 
             SearchNext = config.Bind(
                 "Controls - Build Catalog", "SearchNext",
                 new KeyboardShortcut(KeyCode.F6),
-                global::Runic.Localization.RunicText.Get("text_df9b528dff32"));
+                "Select the next currently unlocked piece matching BuildSearchQuery; an empty query cycles every unlocked piece.");
             ToggleFavorite = config.Bind(
                 "Controls - Build Catalog", "ToggleFavorite",
                 new KeyboardShortcut(KeyCode.F7),
-                global::Runic.Localization.RunicText.Get("text_e92b76fbb4ea"));
+                "Add or remove the currently selected unlocked piece from the bounded favorites list.");
             NextFavorite = config.Bind(
                 "Controls - Build Catalog", "NextFavorite",
                 new KeyboardShortcut(KeyCode.F8),
-                global::Runic.Localization.RunicText.Get("text_ea93c881a191"));
+                "Select the next currently unlocked favorite.");
             NextRecent = config.Bind(
                 "Controls - Build Catalog", "NextRecent",
                 new KeyboardShortcut(KeyCode.F9),
-                global::Runic.Localization.RunicText.Get("text_afbad8b2b885"));
+                "Select the next currently unlocked recent selection.");
             UndoLastPlacement = config.Bind(
                 "Controls - Safe Utilities", "UndoLastPlacement",
                 new KeyboardShortcut(KeyCode.F11),
-                global::Runic.Localization.RunicText.Get("text_aa13d0d1ab9d"));
+                "Undo the most recent unchanged, full-health, inert, structurally independent placement after fresh native local-owner checks.");
             AreaRepair = config.Bind(
                 "Controls - Safe Utilities", "AreaRepair",
                 new KeyboardShortcut(KeyCode.F12),
-                global::Runic.Localization.RunicText.Get("text_97a95c90cc89"));
+                "Repair a bounded nearby set after fresh native local-owner checks with proportional hammer durability.");
             BuildSearchQuery = config.Bind(
                 "Build Catalog", "SearchQuery", string.Empty,
-                global::Runic.Localization.RunicText.Get("text_7185394aecf0"));
+                "Optional case-insensitive search text, bounded to 64 characters. Empty cycles every PieceTable entry Valheim currently exposes as unlocked.");
             FavoritePieceIds = config.Bind(
                 "Build Catalog", "Favorites", string.Empty,
-                global::Runic.Localization.RunicText.Get("text_2de194be734f"));
+                "Internal bounded list of at most 64 safe prefab identifiers. Invalid or unavailable identifiers are ignored.");
             RecentPieceIds = config.Bind(
                 "Build Catalog", "Recents", string.Empty,
-                global::Runic.Localization.RunicText.Get("text_b4c407c0d3a6"));
+                "Internal bounded list of at most 16 safe prefab identifiers. Invalid or unavailable identifiers are ignored.");
 
             MoveUp = BindMovementChord(
                 config, "MoveUp", KeyCode.UpArrow,
-                global::Runic.Localization.RunicText.Get("text_05a32a590ece"));
+                "Move upward by UpDownStepMeters.");
             MoveDown = BindMovementChord(
                 config, "MoveDown", KeyCode.DownArrow,
-                global::Runic.Localization.RunicText.Get("text_b44845e538bb"));
+                "Move downward by UpDownStepMeters.");
             MoveLeft = BindMovementChord(
                 config, "MoveLeft", KeyCode.LeftArrow,
-                global::Runic.Localization.RunicText.Get("text_53132963ef68"));
+                "Move left by SideStepMeters.");
             MoveRight = BindMovementChord(
                 config, "MoveRight", KeyCode.RightArrow,
-                global::Runic.Localization.RunicText.Get("text_03c4defb3b50"));
+                "Move right by SideStepMeters.");
             MoveForward = BindMovementChord(
                 config, "MoveForward", KeyCode.PageUp,
-                global::Runic.Localization.RunicText.Get("text_9f36706d3557"));
+                "Move forward by ForwardBackStepMeters.");
             MoveBackward = BindMovementChord(
                 config, "MoveBackward", KeyCode.PageDown,
-                global::Runic.Localization.RunicText.Get("text_04fe0535d549"));
+                "Move backward by ForwardBackStepMeters.");
 
             FineMoveUp = BindFineMovementChord(
                 config, "FineMoveUp", KeyCode.UpArrow,
-                global::Runic.Localization.RunicText.Get("text_408ce21b3d2d"));
+                "Move upward by FineUpDownStepMeters.");
             FineMoveDown = BindFineMovementChord(
                 config, "FineMoveDown", KeyCode.DownArrow,
-                global::Runic.Localization.RunicText.Get("text_f2d35e591aa4"));
+                "Move downward by FineUpDownStepMeters.");
             FineMoveLeft = BindFineMovementChord(
                 config, "FineMoveLeft", KeyCode.LeftArrow,
-                global::Runic.Localization.RunicText.Get("text_5f8cc456cfd8"));
+                "Move left by FineSideStepMeters.");
             FineMoveRight = BindFineMovementChord(
                 config, "FineMoveRight", KeyCode.RightArrow,
-                global::Runic.Localization.RunicText.Get("text_fd981ecea312"));
+                "Move right by FineSideStepMeters.");
             FineMoveForward = BindFineMovementChord(
                 config, "FineMoveForward", KeyCode.PageUp,
-                global::Runic.Localization.RunicText.Get("text_20a0616161e9"));
+                "Move forward by FineForwardBackStepMeters.");
             FineMoveBackward = BindFineMovementChord(
                 config, "FineMoveBackward", KeyCode.PageDown,
-                global::Runic.Localization.RunicText.Get("text_5ae378e3f395"));
+                "Move backward by FineForwardBackStepMeters.");
 
             RotationIncrementsPerCircle = config.Bind(
                 "Rotation",
                 "IncrementsPerCircle",
                 DefaultRotationIncrements,
                 new ConfigDescription(
-                    global::Runic.Localization.RunicText.Get("text_012a2e304cdf") +
-                    global::Runic.Localization.RunicText.Get("text_58da38ee7127"),
+                    "Number of equal normal increments in one full 360 degree turn. " +
+                    "Examples: 8 = 45 degrees, 16 = 22.5 degrees, 32 = 11.25 degrees.",
                     new AcceptableValueRange<int>(1, 36000)));
             FineRotationIncrementsPerCircle = config.Bind(
                 "Rotation",
                 "FineIncrementsPerCircle",
                 DefaultFineRotationIncrements,
                 new ConfigDescription(
-                    global::Runic.Localization.RunicText.Get("text_1552507550a5") +
-                    global::Runic.Localization.RunicText.Get("text_4458b65b04b0"),
+                    "Number of equal fine increments in one full 360 degree turn. " +
+                    "The default 360 equals 1 degree per wheel increment.",
                     new AcceptableValueRange<int>(1, 36000)));
 
             SideStepMeters = BindDistance(
                 config, "SideStepMeters", 0.25f,
-                global::Runic.Localization.RunicText.Get("text_b3ea4b3126b5"));
+                "Normal left/right distance per key press in meters.");
             UpDownStepMeters = BindDistance(
                 config, "UpDownStepMeters", 0.25f,
-                global::Runic.Localization.RunicText.Get("text_c999ce6ebd94"));
+                "Normal up/down distance per key press in meters.");
             ForwardBackStepMeters = BindDistance(
                 config, "ForwardBackStepMeters", 0.25f,
-                global::Runic.Localization.RunicText.Get("text_ca0fd42ff029"));
+                "Normal forward/back distance per key press in meters.");
             FineSideStepMeters = BindDistance(
                 config, "FineSideStepMeters", 0.05f,
-                global::Runic.Localization.RunicText.Get("text_148262651e13"));
+                "Fine left/right distance per key press in meters.");
             FineUpDownStepMeters = BindDistance(
                 config, "FineUpDownStepMeters", 0.05f,
-                global::Runic.Localization.RunicText.Get("text_17e2c2afb665"));
+                "Fine up/down distance per key press in meters.");
             FineForwardBackStepMeters = BindDistance(
                 config, "FineForwardBackStepMeters", 0.05f,
-                global::Runic.Localization.RunicText.Get("text_78bdc0d3b916"));
+                "Fine forward/back distance per key press in meters.");
             ReferenceFrame = config.Bind(
                 "Movement",
                 "ReferenceFrame",
                 PlacementReferenceFrame.World,
-                global::Runic.Localization.RunicText.Get("text_e2b5387ec726"));
+                "World keeps movement on fixed global axes; Local rotates each new movement increment by the pending piece orientation.");
             AreaRepairRadiusMeters = config.Bind(
                 "Safe Utilities",
                 "AreaRepairRadiusMeters",
                 5f,
                 new ConfigDescription(
-                    global::Runic.Localization.RunicText.Get("text_4e6ad63a795e"),
+                    "Bounded area-repair radius around the authenticated local or dedicated player.",
                     new AcceptableValueRange<float>(1f, 12f)));
             AreaRepairMaximumPieces = config.Bind(
                 "Safe Utilities",
                 "AreaRepairMaximumPieces",
                 16,
                 new ConfigDescription(
-                    global::Runic.Localization.RunicText.Get("text_ac0258a29263"),
+                    "Maximum successful repairs per explicit action. Collider discovery is independently capped at 256.",
                     new AcceptableValueRange<int>(1, 64)));
 
             ShowPlacementAngles = config.Bind(
                 "UI",
                 "ShowPlacementAngles",
                 true,
-                global::Runic.Localization.RunicText.Get("text_39d4c5088ada"));
+                "Show the Precision line in the selected-piece panel with effective Pitch/Roll/Yaw and the next wheel increment.");
             ShowTargetAngles = config.Bind(
                 "UI",
                 "ShowTargetAngles",
                 true,
-                global::Runic.Localization.RunicText.Get("text_14296ead0976"));
+                "Show the conditional Target line in the selected-piece panel and Match Orientation hint.");
             ShowPositionReadout = config.Bind(
                 "UI",
                 "ShowPositionReadout",
                 true,
-                global::Runic.Localization.RunicText.Get("text_cffb02a1d883"));
+                "Include bounded world position, local movement delta, reference frame, target distance, and active snap state in the selected-piece rows.");
             ReadoutFontSize = config.Bind(
                 "UI",
                 "ReadoutFontSize",
                 36,
                 new ConfigDescription(
-                    global::Runic.Localization.RunicText.Get("text_fc34718ecbba"),
+                    "Maximum font size for the bounded selected-piece Precision and Target readouts.",
                     new AcceptableValueRange<int>(22, 54)));
             VerboseLogging = config.Bind(
                 "Diagnostics",
                 "VerboseLogging",
                 false,
-                global::Runic.Localization.RunicText.Get("text_df78c8084db7"));
+                "Enable additional state-transition diagnostics. Per-frame logging is never emitted.");
 
             MigrateLegacyWheelBindings();
             HookChanges();
@@ -530,7 +530,7 @@ namespace QuietBuildRotation
                 "Controls - Movement",
                 key,
                 new KeyboardShortcut(directionKey, KeyCode.LeftAlt),
-                description + global::Runic.Localization.RunicText.Get("text_1dfd2bc98927"));
+                description + " This is a complete action chord, not a shared modifier.");
 
         private static ConfigEntry<KeyboardShortcut> BindFineMovementChord(
             ConfigFile config,
@@ -541,7 +541,7 @@ namespace QuietBuildRotation
                 "Controls - Movement Fine",
                 key,
                 new KeyboardShortcut(directionKey, KeyCode.LeftAlt, KeyCode.V),
-                description + global::Runic.Localization.RunicText.Get("text_1dfd2bc98927"));
+                description + " This is a complete action chord, not a shared modifier.");
 
         private static ConfigEntry<float> BindDistance(
             ConfigFile config,

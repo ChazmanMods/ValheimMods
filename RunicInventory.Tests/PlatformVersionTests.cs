@@ -1,78 +1,35 @@
 using System;
 using RunicInventory.Integration;
-
 namespace RunicInventory.Tests
 {
     internal static class PlatformVersionTests
     {
         internal static void Register()
         {
-            TestRunner.Run("version gate ignores platform display prefixes", DisplayPrefixesDoNotReject);
-            TestRunner.Run("version gate still rejects unsupported or unknown builds", UnsupportedBuildsReject);
-            TestRunner.Run("version gate requires CurrentVersion and never falls back to display text", MissingContractRejects);
+            TestRunner.Run("stack API probes both supported signatures and rejects incompatible APIs", () => {
+                TestAssert.Equal(3, ValheimContracts.ResolveStackSearch(typeof(Three)).GetParameters().Length);
+                TestAssert.Equal(4, ValheimContracts.ResolveStackSearch(typeof(Four)).GetParameters().Length);
+                foreach (Type type in new[] { typeof(object), typeof(WrongReturn), typeof(WrongParameters) }) {
+                    bool rejected = false;
+                    try { ValheimContracts.ResolveStackSearch(type); } catch (MissingMethodException) { rejected = true; }
+                    TestAssert.True(rejected, "Incompatible stack API must fail closed.");
+                }
+            });
+            TestRunner.Run("future versions are diagnostic and never an allowlist", () => {
+                foreach (string value in new[] { "1.0.15", "1.0.999", "2.0.0", "future-preview" }) {
+                    FakeVersion.Value = value;
+                    TestAssert.Equal(value, ValheimContracts.ReadGameVersion(typeof(FakeVersion)));
+                }
+            });
+            TestRunner.Run("missing version metadata does not disable compatible APIs", () =>
+                TestAssert.Equal("unknown", ValheimContracts.ReadGameVersion(typeof(object))));
+            TestRunner.Run("installed API contracts still initialize", () =>
+                TestAssert.True(ValheimContracts.Initialize(out string problem), problem));
         }
-
-        private static void DisplayPrefixesDoNotReject()
-        {
-            FakeVersion.DisplayReads = 0;
-            foreach (string build in new[] { "1.0.7", "1.0.12" })
-            foreach (string label in new[] { build, "l-" + build, "platform-" + build })
-            {
-                FakeVersion.Value = build;
-                FakeVersion.Display = label;
-                ValheimContracts.ValidateGameVersion(typeof(FakeVersion));
-            }
-            TestAssert.Equal(0, FakeVersion.DisplayReads);
-            ValheimContracts.ValidateGameVersion(typeof(Player).Assembly.GetType("Version", true));
-        }
-
-        private static void UnsupportedBuildsReject()
-        {
-            FakeVersion.Display = "1.0.7";
-            foreach (string build in new[] { "1.0.6", "1.0.8", "1.0.13", "1.0.70", "1.0.120", "l-1.0.7", "l-1.0.12", "1.0.12-preview", "", null })
-            {
-                FakeVersion.Value = build;
-                ExpectRejected(() => ValheimContracts.ValidateGameVersion(typeof(FakeVersion)));
-            }
-        }
-
-        private static void MissingContractRejects()
-        {
-            ExpectRejected(() => ValheimContracts.ValidateGameVersion(typeof(DisplayOnlyVersion)));
-            ExpectRejected(() => ValheimContracts.ValidateGameVersion(null));
-        }
-
-        private static void ExpectRejected(Action action)
-        {
-            try { action(); }
-            catch (MissingMemberException) { return; }
-            throw new InvalidOperationException("An unsupported version contract was accepted.");
-        }
-
-        private static class FakeVersion
-        {
-            internal static string Value;
-            internal static string Display;
-            internal static int DisplayReads;
-            public static object CurrentVersion => Value == null ? null : new BuildValue(Value);
-            public static string GetVersionString(bool includeNetwork)
-            {
-                DisplayReads++;
-                return Display;
-            }
-        }
-
-        private sealed class BuildValue
-        {
-            private readonly string _value;
-            internal BuildValue(string value) => _value = value;
-            public override string ToString() => _value;
-        }
-
-        private static class DisplayOnlyVersion
-        {
-            public static string GetVersionString(bool includeNetwork) =>
-                throw new InvalidOperationException("Display version must never be queried.");
-        }
+        private class Three { private ItemDrop.ItemData FindFreeStackItem(string n, int q, float w) => null; }
+        private class Four { private ItemDrop.ItemData FindFreeStackItem(string n, int q, float w, bool c) => null; }
+        private class WrongReturn { private bool FindFreeStackItem(string n, int q, float w) => false; }
+        private class WrongParameters { private ItemDrop.ItemData FindFreeStackItem(string n, int q) => null; }
+        private static class FakeVersion { internal static string Value; public static string CurrentVersion => Value; }
     }
 }

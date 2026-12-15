@@ -14,7 +14,7 @@ namespace RunicSafety.Tests
         internal static void Register()
         {
             TestRunner.Run("installed Valheim contract audit succeeds", FullAuditSucceeds);
-            TestRunner.Run("installed Valheim version is exactly 1.0.12", VersionExact);
+            TestRunner.Run("installed Valheim version is exactly 1.0.15", VersionExact);
             TestRunner.Run("vanilla tombstone calls MoveInventoryToGrave", TombstoneUsesVanillaMove);
             TestRunner.Run("vanilla grave adopts original topology dimensions", GraveAdoptsDimensions);
             TestRunner.Run("vanilla grave preserves quest and equipped source items", GravePreservesExcludedItems);
@@ -35,11 +35,7 @@ namespace RunicSafety.Tests
 
         private static void VersionExact()
         {
-            TestAssert.True(ValheimContracts.IsSupportedVersion("1.0.7"));
-            TestAssert.True(ValheimContracts.IsSupportedVersion("1.0.12"));
-            foreach (string unsupported in new[] { "1.0.8", "1.0.13", "l-1.0.12", "1.0.120", "", null })
-                TestAssert.True(!ValheimContracts.IsSupportedVersion(unsupported));
-            TestAssert.Equal("1.0.12", ValheimContracts.ReadGameVersion());
+            TestAssert.Equal("1.0.15", ValheimContracts.ReadGameVersion());
             TestAssert.Equal(ValheimContracts.AuditedGameVersion, ValheimContracts.ReadGameVersion());
         }
 

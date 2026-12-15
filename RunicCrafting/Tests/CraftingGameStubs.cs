@@ -6,15 +6,13 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 
-public struct Vector2i { public static Vector2i zero => new Vector2i(0,0); public int x, y; public Vector2i(int x, int y) { this.x=x; this.y=y; } }
+public struct Vector2i { public int x, y; public Vector2i(int x, int y) { this.x=x; this.y=y; } }
 public static class Version { public enum Item { Current = 109 } }
 public sealed class ZPackage
 {
     private readonly MemoryStream stream;
     private readonly BinaryReader reader;
     private readonly BinaryWriter writer;
-    public ZPackage(string data) : this(Convert.FromBase64String(data)) {}
-    public int Size() => (int)stream.Length;
     public ZPackage() : this(Array.Empty<byte>()) { }
     public ZPackage(byte[] bytes) { stream=new MemoryStream(); stream.Write(bytes); stream.Position=0; reader=new BinaryReader(stream); writer=new BinaryWriter(stream); }
     public void Write(int x)=>writer.Write(x);
@@ -35,10 +33,9 @@ public sealed class ItemDrop
 {
     public string ResourceName;
     public ItemData m_itemData = new ItemData();
-    public sealed class SharedData { public int m_maxStackSize=50; public bool m_questItem; }
+    public sealed class SharedData { public int m_maxStackSize=50; }
     public sealed class ItemData
     {
-        public FakePrefab m_dropPrefab;
         public int Prefab=1, m_stack=1, m_quality=1, m_variant, m_worldLevel;
         public float m_durability;
         public long m_crafterID;
@@ -81,18 +78,6 @@ public sealed class Inventory
     private readonly string name; private readonly int width,height;
     public Action m_onChanged;
     public bool RejectNextAdd, ThrowAfterNextAdd;
-    public int ReservedBottomRows;
-    private bool TopFirst(ItemDrop.ItemData item) => false;
-    private Vector2i FindEmptySlot(bool topFirst)
-    {
-        int rows = height - ReservedBottomRows;
-        for (int n=0;n<rows;n++)
-        {
-            int y=topFirst?n:rows-1-n;
-            for(int x=0;x<width;x++)if(GetItemAt(x,y)==null)return new Vector2i(x,y);
-        }
-        return new Vector2i(-1,-1);
-    }
     public Inventory(string name, object icon, int width,int height){this.name=name;this.width=width;this.height=height;}
     public string GetName()=>name; public int GetWidth()=>width; public int GetHeight()=>height;
     public List<ItemDrop.ItemData> GetAllItems()=>items;
@@ -101,10 +86,9 @@ public sealed class Inventory
     {
         if(RejectNextAdd){RejectNextAdd=false;return false;}
         if(!CanAddItem(item))return false;
-        var slot=FindEmptySlot(TopFirst(item));
-        if(slot.x>=0)
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++)if(GetItemAt(x,y)==null)
         {
-            item.m_gridPos=slot;items.Add(item);Changed();
+            item.m_gridPos=new Vector2i(x,y);items.Add(item);Changed();
             if(ThrowAfterNextAdd){ThrowAfterNextAdd=false;throw new InvalidOperationException("test callback");}
             return true;
         }
@@ -116,15 +100,11 @@ public sealed class Inventory
     private void Changed(bool success=false,bool cheatedStateChanged=false)=>m_onChanged?.Invoke();
     private bool AddItem(ItemDrop.ItemData item,int amount,int x,int y,bool skipValidPositionCheck=false)
     {
-        if(RejectNextAdd){RejectNextAdd=false;return false;}
         if(x<0||x>=width||y<0||y>=height)return false;
-        if(y>=height-ReservedBottomRows)return false;
         var at=GetItemAt(x,y);
         if(at==null){at=item.Clone();at.m_stack=amount;at.m_gridPos=new Vector2i(x,y);items.Add(at);}
         else {if(at.Prefab!=item.Prefab||at.m_stack+amount>at.m_shared.m_maxStackSize)return false;at.m_stack+=amount;}
-        item.m_stack-=amount;Changed();
-        if(ThrowAfterNextAdd){ThrowAfterNextAdd=false;throw new InvalidOperationException("test callback");}
-        return true;
+        item.m_stack-=amount;Changed();return true;
     }
     public bool RemoveItem(ItemDrop.ItemData item,int quantity){if(!items.Contains(item)||item.m_stack<quantity)return false;item.m_stack-=quantity;if(item.m_stack==0)items.Remove(item);Changed();return true;}
 }
@@ -133,10 +113,8 @@ public sealed class Player
     public static Player m_localPlayer; public bool Owner=true; public Inventory Inventory;
     public Inventory GetInventory()=>Inventory; public bool IsOwner()=>Owner; public long GetPlayerID()=>1;
 }
-public class Container
+public sealed class Container
 {
-    public ZNetView View = new ZNetView();
-    public T GetComponent<T>() where T:class => View as T;
     public bool isActiveAndEnabled=true, Owner=true, AccessAllowed=true, m_checkGuardStone;
     public Inventory Inventory; public Transform transform=new Transform();
     public bool IsOwner()=>Owner; public Inventory GetInventory()=>Inventory;
@@ -148,7 +126,7 @@ namespace HarmonyLib {public static class AccessTools {public static MethodInfo 
 namespace RunicStorage.Runtime
 {
     internal static class ValheimContainerIdentity {internal static string ResourceId(ItemDrop.ItemData item)=>item.Prefab.ToString();}
-    internal static class StorageContainerAuthority { internal static Func<bool> CaptureAuthority(Container c) => () => c == null || c.Owner;internal static bool TryClaimWritableInventory(Container c,bool allowCurrentUse)=>c.Owner;}
+    internal static class StorageContainerAuthority {internal static bool TryClaimWritableInventory(Container c,bool allowCurrentUse)=>c.Owner;}
 }
 public sealed class Piece
 {
@@ -173,14 +151,7 @@ namespace RunicCrafting.Integration
         internal static string ResourceId(ItemDrop.ItemData item)=>item.Prefab.ToString();
         internal static bool IsUsableRequirementItem(ItemDrop.ItemData item,string resource)=>item.Prefab.ToString()==resource;
         internal static int CountRequirementItems(Inventory inventory,string resource)=>inventory.GetAllItems().Where(i=>IsUsableRequirementItem(i,resource)).Sum(i=>i.m_stack);
-        internal static string Fingerprint(Inventory inventory)
-        {
-            var text = new System.Text.StringBuilder(SaveInventory(inventory).GetBase64());
-            foreach (ItemDrop.ItemData item in inventory.GetAllItems()) text.Append('|').Append(item.m_stack);
-            return text.ToString();
-        }
         internal static ZPackage SaveInventory(Inventory inventory){var p=new ZPackage();inventory.Save(p);return p;}
-        internal static void NotifyInventoryChanged(Inventory inventory) => inventory.m_onChanged?.Invoke();
         internal static void RestoreInventory(Inventory inventory,CraftingInventorySnapshot snapshot)
         {
             snapshot.Restore(inventory);

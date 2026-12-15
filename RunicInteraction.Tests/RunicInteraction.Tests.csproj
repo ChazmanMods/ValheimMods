@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Remove="DedicatedHarness\**\*.cs" />
+    <Compile Remove="DoorHarness\**\*.cs" />
     <ProjectReference Include="..\RunicInteraction\RunicInteraction.csproj" />
     <Reference Include="BepInEx" HintPath="$(BEPINEX_PROFILE)\core\BepInEx.dll" Private="true" />
     <Reference Include="0Harmony" HintPath="$(BEPINEX_PROFILE)\core\0Harmony.dll" Private="true" />

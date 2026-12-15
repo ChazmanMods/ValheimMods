@@ -1,10 +1,11 @@
 {
   "name": "RunicSentinel",
-  "version_number": "1.6.1",
+  "version_number": "1.4.2",
   "website_url": "https://github.com/ChazmanMods/ValheimMods/tree/main/RunicSentinel",
-  "description": "Manage your server through F3: approved mod profiles, administrators, player actions, reports, and host-controlled building height and terrain limits.",
+  "description": "Secure a modded server with approved mod profiles, admission enforcement, authenticated admins, bans, backups, reports, and an in-game F3 panel.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2350",
-    "Chazman-RunicSafety-1.0.2"
+    "Chazman-RunicSafety-1.0.2",
+    "JereKuusela-Server_devcommands-1.113.0"
   ]
 }

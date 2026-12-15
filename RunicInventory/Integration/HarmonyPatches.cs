@@ -77,6 +77,62 @@ namespace RunicInventory.Integration
         }
     }
 
+    [HarmonyPatch(typeof(Player), nameof(Player.SetInventorySize), typeof(int))]
+    internal static class NativeInventorySizePatch
+    {
+        [HarmonyPriority(Priority.First)]
+        [HarmonyBefore(BetterArcheryCompatibility.Guid)]
+        private static bool Prefix(Player __instance, int __0)
+        {
+            InventoryRuntime runtime = Plugin.Instance?.Runtime;
+            if (!(runtime?.HandlesNativeInventorySize(__instance) ?? false)) return true;
+            try { runtime.SetNativeInventorySize(__instance, __0); }
+            catch (Exception exception)
+            {
+                Diagnostics.Error(exception, "Dedicated-row resize failed; original inventory retained.");
+                runtime.FailClosed("topology.native-resize-faulted");
+            }
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.DropInvalidItems))]
+    internal static class InvalidInventoryCleanupPatch
+    {
+        [HarmonyPriority(Priority.First)]
+        private static bool Prefix(Humanoid __instance)
+        {
+            try { return Plugin.Instance?.Runtime?.AllowInvalidItemCleanup(__instance) ?? true; }
+            catch (Exception exception)
+            {
+                Diagnostics.Error(exception, "Inventory cleanup guard faulted; automatic item dropping was skipped.");
+                return false;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Inventory), "AddItem", new[] { typeof(ItemDrop.ItemData), typeof(int), typeof(int), typeof(int), typeof(bool) })]
+    internal static class PositionedInventoryAddPatch
+    {
+        private static bool Prefix(Inventory __instance, ItemDrop.ItemData __0, int __2, int __3, bool __4, ref bool __result)
+        {
+            if (Plugin.Instance?.Runtime?.AllowPositionedAddition(__instance, __0, __2, __3, __4) ?? true) return true;
+            __result = false;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Inventory), nameof(Inventory.AddItem), new[] { typeof(ItemDrop.ItemData), typeof(Vector2i) })]
+    internal static class PositionedInventoryPublicAddPatch
+    {
+        private static bool Prefix(Inventory __instance, ItemDrop.ItemData __0, Vector2i __1, ref bool __result)
+        {
+            if (Plugin.Instance?.Runtime?.AllowPositionedAddition(__instance, __0, __1.x, __1.y, false) ?? true) return true;
+            __result = false;
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(Player), nameof(Player.Load), new[] { typeof(ZPackage) })]
     internal static class PlayerLoadPatch
     {

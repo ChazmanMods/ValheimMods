@@ -10,7 +10,6 @@ namespace RunicCrafting.Integration
     internal sealed class ContainerQueryRuntime
     {
         private readonly WorkshopAccessRuntime _workshopAccess;
-        internal readonly HashSet<string> UnavailableResources = new HashSet<string>(StringComparer.Ordinal);
 
         internal ContainerQueryRuntime(WorkshopAccessRuntime workshopAccess) =>
             _workshopAccess = workshopAccess ?? throw new ArgumentNullException(nameof(workshopAccess));
@@ -27,39 +26,27 @@ namespace RunicCrafting.Integration
             bool requireWritable = false,
             bool allowRefreshCache = true)
         {
-            if (AuthorityCraftExecution.Active)
-            {
-                reasonCode = "durably-reserved-materials";
-                return AuthorityCraftExecution.Sources(player, requirements);
-            }
             if (requireWritable)
             {
                 PreviewRefreshRuntime.Invalidate();
                 UiPreviewCache.Invalidate();
             }
-            if (!requireWritable && allowRefreshCache && PreviewRefreshRuntime.Supported &&
-                ValheimReflection.CanMutateLocalPlayer(player))
+            if (!requireWritable && allowRefreshCache && !PreviewRefreshRuntime.InAction &&
+                PreviewRefreshRuntime.Cache.Active && ValheimReflection.CanMutateLocalPlayer(player))
             {
-                // UI callers can arrive outside the usual menu hooks (including Show All).
-                // The existing cache keys context and survives only this frame or a mutation.
-                long scope = PreviewRefreshRuntime.Begin();
-                try
+                var key = new PreviewRefreshRuntime.QueryKey(player, station, origin, radius, stationlessAccessAuthorized);
+                if (PreviewRefreshRuntime.Cache.TryGet(key, out PreviewRefreshRuntime.Sources cached))
                 {
-                    var key = new PreviewRefreshRuntime.QueryKey(player, station, origin, radius, stationlessAccessAuthorized);
-                    if (PreviewRefreshRuntime.Cache.TryGet(key, out PreviewRefreshRuntime.Sources cached))
-                    {
-                        CachePerformance.RefreshHits++;
-                        reasonCode = cached.Reason;
-                        return cached.Items;
-                    }
-                    long epoch = PreviewRefreshRuntime.Cache.Epoch;
-                    IReadOnlyList<IMutableMaterialSource> sources = ResolveSourcesUncached(player, station,
-                        origin, radius, requirements, purposeId, stationlessAccessAuthorized,
-                        out reasonCode, requireWritable: false, allPreviewResources: true);
-                    PreviewRefreshRuntime.Cache.Store(key, new PreviewRefreshRuntime.Sources(sources, reasonCode), epoch);
-                    return sources;
+                    CachePerformance.RefreshHits++;
+                    reasonCode = cached.Reason;
+                    return cached.Items;
                 }
-                finally { PreviewRefreshRuntime.End(scope); }
+                long epoch = PreviewRefreshRuntime.Cache.Epoch;
+                IReadOnlyList<IMutableMaterialSource> sources = ResolveSourcesUncached(player, station,
+                    origin, radius, requirements, purposeId, stationlessAccessAuthorized,
+                    out reasonCode, requireWritable: false, allPreviewResources: true);
+                PreviewRefreshRuntime.Cache.Store(key, new PreviewRefreshRuntime.Sources(sources, reasonCode), epoch);
+                return sources;
             }
             return ResolveSourcesUncached(player, station, origin, radius, requirements, purposeId,
                 stationlessAccessAuthorized, out reasonCode, requireWritable);
@@ -86,7 +73,6 @@ namespace RunicCrafting.Integration
             bool stationlessAccessAuthorized, out string reasonCode,
             bool requireWritable, bool allPreviewResources)
         {
-            UnavailableResources.Clear();
             var result = new List<IMutableMaterialSource>();
             reasonCode = "ok";
             if (!ValheimReflection.CanMutateLocalPlayer(player))
@@ -121,10 +107,6 @@ namespace RunicCrafting.Integration
                     ValheimReflection.CanMutateLocalPlayer(player) &&
                     (station == null || _workshopAccess.Evaluate(
                         station, player, WorkshopAction.StationUse).Allowed)));
-
-            if (!requireWritable && player.InPlaceMode())
-                result.Add(new ReadOnlyMaterialSource(new PreviewMaterialCounts(AuthorityBuildingExecution.Materials(player), Game.m_worldLevel)
-                    .ToSnapshot("runic.reserved-building", MaterialSourceKind.NearbyContainer, 0f)));
 
             if (station == null && !stationlessAccessAuthorized)
             {
@@ -167,17 +149,10 @@ namespace RunicCrafting.Integration
             foreach (Container container in candidates)
             {
                 if (returned >= Configuration.SafeMaximumReturned) break;
-                if (!IsEligibleContainer(container, player, origin, radius, out string rejection, false))
+                if (!IsEligibleContainer(container, player, origin, radius, out string rejection, requireWritable))
                 {
                     rejectionCounts.TryGetValue(rejection, out int count);
                     rejectionCounts[rejection] = count + 1;
-                    if (requireWritable && rejection == "waiting-for-container-synchronization")
-                    {
-                        CraftingDiagnostics.TraceGate("container-authority", RunicAutomation.ContainerAuthority.Describe(container));
-                        if (ValheimReflection.TryReadContainerInventory(container, out PreviewMaterialCounts unavailable))
-                            foreach (string resource in resources)
-                                if (unavailable.Count(resource) > 0) UnavailableResources.Add(resource);
-                    }
                     continue;
                 }
 
@@ -206,10 +181,6 @@ namespace RunicCrafting.Integration
                     returned++;
                     continue;
                 }
-                Inventory capturedInventory = captured.GetInventory();
-                ZNetView capturedView = ValheimReflection.GetView(captured);
-                ZDO capturedZdo = capturedView.GetZDO();
-                var capturedOwnerRevision = capturedZdo.OwnerRevision;
                 result.Add(new ValheimMaterialSource(
                     ValheimReflection.ContainerEndpointId(captured),
                     captured.GetInventory(),
@@ -224,18 +195,7 @@ namespace RunicCrafting.Integration
                                   station, player, WorkshopAction.StationUse).Allowed &&
                               _workshopAccess.Evaluate(
                                   station, player, WorkshopAction.LocalMaterialUse).Allowed) &&
-                        IsEligibleContainer(captured, player, origin, radius, out _, false),
-                    () => ValheimReflection.CanMutateLocalPlayer(player) &&
-                        ReferenceEquals(captured.GetInventory(), capturedInventory) &&
-                        capturedView.IsValid() && capturedView.IsOwner() &&
-                        ReferenceEquals(capturedView.GetZDO(), capturedZdo) &&
-                        capturedZdo.OwnerRevision == capturedOwnerRevision &&
-                        (!captured.IsInUse() || capturedView.IsOwner()),
-                    () => {
-                        bool acquired = IsEligibleContainer(captured, player, origin, radius, out _, true);
-                        if (acquired) capturedOwnerRevision = capturedZdo.OwnerRevision;
-                        return acquired;
-                    }));
+                        IsEligibleContainer(captured, player, origin, radius, out _, true)));
                 returned++;
             }
 
@@ -262,13 +222,6 @@ namespace RunicCrafting.Integration
                 rejectionReason = "inactive";
                 return false;
             }
-            if (Runic.Compatibility.ModdedContainerCompatibility.IsDrawer(container) &&
-                !Runic.Compatibility.ModdedContainerCompatibility.Listed(container,
-                    Configuration.PullPrefabIds.Value))
-            {
-                rejectionReason = "custom-container-not-listed";
-                return false;
-            }
             if (!ValheimReflection.CanMutateLocalPlayer(player))
             {
                 rejectionReason = "player-owner";
@@ -286,9 +239,12 @@ namespace RunicCrafting.Integration
                 rejectionReason = "missing-zdo";
                 return false;
             }
-            if ((container.IsInUse() || zdo.GetInt(ZDOVars.s_inUse, 0) != 0) && !view.IsOwner() ||
+            if (container.IsInUse() || zdo.GetInt(ZDOVars.s_inUse, 0) != 0 ||
                 container.m_wagon != null && container.m_wagon.InUse())
-            { rejectionReason = "in-use"; return false; }
+            {
+                rejectionReason = "in-use";
+                return false;
+            }
             if (Configuration.ExcludePersonalContainers.Value &&
                 container.m_privacy == Container.PrivacySetting.Private)
             {
@@ -308,15 +264,15 @@ namespace RunicCrafting.Integration
                 return false;
             }
             if (!requireWritable) return true;
-            if (!RunicAutomation.ContainerAuthority.TryAcquire(container, "crafting",
-                    RunicAutomation.ContainerAuthority.PlayerContext(player), player.GetPlayerID(), allowInUse: view.IsOwner()))
-            {
-                rejectionReason = "waiting-for-container-synchronization";
-                return false;
-            }
+            if (!view.IsOwner()) view.ClaimOwnership();
             if (!view.IsOwner() || zdo.GetOwner() != ZNet.GetUID())
             {
                 rejectionReason = "ownership-claim-failed";
+                return false;
+            }
+            if (!ValheimReflection.RefreshOwnedContainer(container, zdo))
+            {
+                rejectionReason = "synchronization-failed";
                 return false;
             }
             return true;
@@ -325,7 +281,7 @@ namespace RunicCrafting.Integration
         private static string FormatRejections(IEnumerable<KeyValuePair<string, int>> counts)
         {
             string[] values = counts.Select(pair => pair.Key + "=" + pair.Value).ToArray();
-            return values.Length == 0 ? string.Empty : global::Runic.Localization.RunicText.Get("text_03c143087092") + string.Join(",", values) + "]";
+            return values.Length == 0 ? string.Empty : "; rejected[" + string.Join(",", values) + "]";
         }
 
         internal static string PrincipalValue(Player player) =>

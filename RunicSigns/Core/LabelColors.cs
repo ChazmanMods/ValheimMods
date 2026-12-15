@@ -48,3 +48,4 @@ internal static class LabelColors
         (hex != null && hex.Length == 9 && hex[0] == '#' && hex.Skip(1).All(Uri.IsHexDigit) ? hex.ToUpperInvariant() : Hex[Resolve(hex)]) + ">" +
         (caption ?? "").Replace("<", "‹").Replace(">", "›") + "</color>";
 }
+

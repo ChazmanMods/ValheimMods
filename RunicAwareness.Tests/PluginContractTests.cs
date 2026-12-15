@@ -28,13 +28,13 @@ namespace RunicAwareness.Tests
                 typeof(Plugin).GetCustomAttribute<BepInPlugin>());
             TestAssert.Equal("chazman.RunicAwareness", Plugin.Guid);
             TestAssert.Equal("Runic Awareness", Plugin.Name);
-            TestAssert.Equal("1.0.2", Plugin.Version);
+            TestAssert.Equal("1.0.3", Plugin.Version);
             TestAssert.Equal(Plugin.Guid, identity.GUID);
             TestAssert.Equal(Plugin.Name, identity.Name);
             TestAssert.Equal(Plugin.Version, identity.Version.ToString());
-            TestAssert.Equal(new System.Version(1, 0, 2, 0), typeof(Plugin).Assembly.GetName().Version);
+            TestAssert.Equal(new System.Version(1, 0, 3, 0), typeof(Plugin).Assembly.GetName().Version);
             TestAssert.Equal(
-                "1.0.2",
+                "1.0.3",
                 typeof(Plugin).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
                     ?.InformationalVersion);
         }
@@ -96,6 +96,7 @@ namespace RunicAwareness.Tests
                          (typeof(Chat), nameof(Chat.HasFocus)),
                          (typeof(Chat), nameof(Chat.IsChatDialogWindowVisible)),
                          (typeof(Game), nameof(Game.IsPaused)),
+                         (typeof(ValheimContracts), nameof(ValheimContracts.GameplayInputBlocked)),
                          (typeof(OptionalPortalPanelAdapter),
                              nameof(OptionalPortalPanelAdapter.SetupPanelVisible))
                      })

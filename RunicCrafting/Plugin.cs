@@ -9,11 +9,11 @@ using RunicCrafting.Integration;
 namespace RunicCrafting
 {
     [BepInPlugin(Guid, Name, Version)]
-public sealed class Plugin : BaseUnityPlugin
+    public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "chazman.RunicCrafting";
         public const string Name = "Runic Crafting";
-        public const string Version = "2.3.2";
+        public const string Version = "1.1.1";
 
         internal static ManualLogSource Log { get; private set; }
 
@@ -23,12 +23,8 @@ public sealed class Plugin : BaseUnityPlugin
 
         private void Awake()
         {
-            RunicAutomation.MutationGate.Diagnostic = message => { if (message.Contains("Indeterminate")) Logger.LogError(message); else if (Configuration.DetailedLogging?.Value == true) Logger.LogInfo(message); else Logger.LogDebug(message); };
             Log = Logger;
             Configuration.Bind(Config);
-            CraftingAuthorityPolicy.Register();
-            AuthorityMaterials.Register();
-            AuthorityCraftExecution.Register();
             Config.SettingChanged += OnSettingChanged;
             _configurationSubscribed = true;
             Logger.LogInfo(Name + " configuration: " + Configuration.StateSummary + ".");
@@ -38,25 +34,22 @@ public sealed class Plugin : BaseUnityPlugin
                 CraftingRuntime.Initialize(Logger);
                 _harmony = new Harmony(Guid);
                 _harmony.PatchAll(typeof(Plugin).Assembly);
-                RunicAutomation.Operations.InventoryOperationNetwork.RegisterModule("crafting");
                 WorkshopAccessCommands.Initialize();
                 Logger.LogInfo(
                     Name + " v" + Version + " ready. " + Configuration.StateSummary +
-                    ". Nearby crafting, building and manual fueling use live native inventories in the original action.");
+                    ". Nearby crafting, building, manual cooking and refueling use guarded native Valheim ownership.");
             }
             catch (Exception exception)
             {
-                Logger.LogError(Name + " startup failed; matching-module inventory handshake is unavailable: " + exception);
+                Logger.LogError(Name + " startup failed; vanilla behavior remains available: " + exception);
                 Shutdown();
             }
         }
 
         private void Update()
         {
-            if (_harmony != null) AuthorityBuildingExecution.Tick();
             ValheimReflection.MaintainPreviewCacheContext();
             UiPreviewCache.Maintain();
-            if (_harmony != null) PostCraftRefreshRuntime.Tick();
             CachePerformance.Update();
             if (_harmony != null) AreaRepairRuntime.Tick();
             string notice = Interlocked.Exchange(ref _pendingHudNotice, null);
@@ -92,7 +85,6 @@ public sealed class Plugin : BaseUnityPlugin
 
         private void Shutdown()
         {
-            RunicAutomation.ContainerAuthority.UnregisterPolicy("crafting");
             if (_configurationSubscribed)
             {
                 Config.SettingChanged -= OnSettingChanged;

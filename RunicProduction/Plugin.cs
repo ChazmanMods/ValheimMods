@@ -7,18 +7,17 @@ using RunicProduction.Integration;
 namespace RunicProduction
 {
     [BepInPlugin(Guid, Name, Version)]
-public sealed class Plugin : BaseUnityPlugin
+    public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "chazman.RunicProduction";
         public const string Name = "Runic Production";
-        public const string Version = "2.3.4";
+        public const string Version = "1.0.8";
         public const string ModuleId = "runic.production";
 
         private Harmony _harmony;
 
         private void Awake()
         {
-            RunicAutomation.MutationGate.Diagnostic = message => { if (message.Contains("Indeterminate")) Logger.LogError(message); else Logger.LogDebug(message); };
             ProductionDiagnostics.Initialize(Logger);
             ProductionConfig.Bind(Config);
             Config.SettingChanged += OnSettingChanged;
@@ -27,19 +26,13 @@ public sealed class Plugin : BaseUnityPlugin
             {
                 ValheimAccess.VerifySignatures();
                 ProductionRuntime.Initialize();
-                ProductionRuntime.RegisterAuthorityLinks();
-                ProductionRuntime.RegisterAuthorityRecipes();
-                ProductionRuntime.RegisterAuthorityStationClock();
-                AuthorityStationInteraction.Register();
-                AuthorityStationRetirement.Register();
                 _harmony = new Harmony(Guid);
                 _harmony.PatchAll(typeof(Plugin).Assembly);
-                RunicAutomation.Operations.InventoryOperationNetwork.RegisterModule("production");
                 ProductionRuntime.SeedLoadedStations();
                 NearbyIngredientContainerIndex.SeedLoadedContainers();
                 ProductionDiagnostics.MarkAvailable();
                 Logger.LogInfo(
-                    $"{Name} v{Version} ready: server-authoritative inventory and production transactions, " +
+                    $"{Name} v{Version} ready: owner-coordinated production, " +
                     "persistent explicit links, and bounded exemplar replenishment.");
             }
             catch (Exception exception)
@@ -52,10 +45,7 @@ public sealed class Plugin : BaseUnityPlugin
         private void Update()
         {
             if (ProductionDiagnostics.RuntimeAvailable)
-            {
-                NativeProductionOutput.Tick();
                 ProductionRuntime.Update();
-            }
         }
 
         private void OnDestroy() => Cleanup();

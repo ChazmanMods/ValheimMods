@@ -15,11 +15,11 @@ internal static class StorageControllerBindings
 	internal static ControllerBindingState Resolve()
 	{
 		string modifier = Name(PluginConfig.ControllerModifier);
-		string quickStack = Name(PluginConfig.ControllerQuickStack);
-		string restock = Name(PluginConfig.ControllerRestock);
-		string sort = Name(PluginConfig.ControllerSort);
-		string consolidate = Name(PluginConfig.ControllerConsolidate);
-		string search = Name(PluginConfig.ControllerSearch);
+		string quickStack = PluginConfig.IsActionEnabled(StorageActionKind.QuickStack) ? Name(PluginConfig.ControllerQuickStack) : string.Empty;
+		string restock = PluginConfig.IsActionEnabled(StorageActionKind.Restock) ? Name(PluginConfig.ControllerRestock) : string.Empty;
+		string sort = PluginConfig.IsActionEnabled(StorageActionKind.SortOpenedContainer) ? Name(PluginConfig.ControllerSort) : string.Empty;
+		string consolidate = PluginConfig.IsActionEnabled(StorageActionKind.Consolidate) ? Name(PluginConfig.ControllerConsolidate) : string.Empty;
+		string search = PluginConfig.IsActionEnabled(StorageActionKind.Search) ? Name(PluginConfig.ControllerSearch) : string.Empty;
 		ControllerBindingCacheKey key = new ControllerBindingCacheKey(ZInput.instance, modifier, quickStack, restock, sort, consolidate, search);
 		if (_hasCachedState && _cachedKey.Equals(key))
 		{

@@ -1,0 +1,25 @@
+## Quick Stack only. Merge these sections into BepInEx/config/chazman.RunicStorage.cfg
+## while Valheim is closed. Omitted settings use their normal defaults.
+[General]
+Enabled = true
+ShowReadyMessage = false
+
+[Features]
+QuickStack = true
+Restock = false
+SortOpenedContainer = false
+StoreAllOpenedContainer = false
+Consolidate = false
+Search = false
+ChestRules = false
+
+[UI]
+HideOverlay = true
+ShowRulesButton = false
+ShowChestLabels = false
+
+[Hover]
+ShowContents = false
+
+[Keys]
+QuickStack = Q + LeftAlt

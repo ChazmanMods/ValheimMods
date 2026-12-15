@@ -12,7 +12,7 @@ namespace RunicInteraction
     {
         public const string Guid = "chazman.RunicInteraction";
         public const string Name = "Runic Interaction";
-        public const string Version = "1.0.10";
+        public const string Version = "1.0.9";
         public const string ModuleId = "runic.interaction";
         private readonly List<KeybindingDescriptor> _keybindings =
             new List<KeybindingDescriptor>();
@@ -88,7 +88,7 @@ namespace RunicInteraction
             }
             catch (Exception exception)
             {
-                Diagnostics.Error(exception, global::Runic.Localization.RunicText.Get("text_5d38524af925"));
+                Diagnostics.Error(exception, "Configuration refresh failed; previous runtime state remains active.");
             }
         }
 

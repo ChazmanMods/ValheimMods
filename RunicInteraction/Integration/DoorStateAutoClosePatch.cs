@@ -9,7 +9,7 @@ namespace RunicInteraction.Integration
         private static void Postfix(Door __instance)
         {
             try { DoorAutoCloseRuntime.ObserveState(__instance); }
-            catch (Exception exception) { Diagnostics.Error(exception, global::Runic.Localization.RunicText.Get("text_99c4c74cd304")); }
+            catch (Exception exception) { Diagnostics.Error(exception, "Door state observation failed; native door state is unchanged."); }
         }
     }
 }

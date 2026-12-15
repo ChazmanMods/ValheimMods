@@ -36,6 +36,7 @@ namespace QuietBuildRotation.UI
         private const float GeometryTolerance = 0.01f;
 
         private static RectTransform _readoutRoot;
+        private static HorizontalLayoutGroup _readoutLayout;
         private static GameObject _placeEntry;
         private static GameObject _targetEntry;
         private static GameObject _axisGuideEntry;
@@ -58,6 +59,7 @@ namespace QuietBuildRotation.UI
         private static Vector2 _buildMenuHelpAppliedPosition;
         private static float _requirementsTop;
         private static float _topReserve;
+        private static float _baseSlack;
         private static float _styledRowHeight;
         private static float _styledLegendRowHeight;
         private static float _styledPanelWidth = -1f;
@@ -339,6 +341,7 @@ namespace QuietBuildRotation.UI
                 }
             }
             _readoutRoot = null;
+            _readoutLayout = null;
             _placeEntry = null;
             _targetEntry = null;
             _axisGuideEntry = null;
@@ -361,6 +364,7 @@ namespace QuietBuildRotation.UI
             _buildMenuHelpAppliedPosition = Vector2.zero;
             _requirementsTop = 0f;
             _topReserve = 0f;
+            _baseSlack = 0f;
             _styledRowHeight = 0f;
             _styledLegendRowHeight = 0f;
             _styledPanelWidth = -1f;
@@ -506,7 +510,7 @@ namespace QuietBuildRotation.UI
             int snapHostId)
         {
             OrientationAngles angles = OrientationAngles.FromQuaternion(target.Rotation);
-            string text = "<b>TARGET</b>\n" +
+            string text = "<b>TARGET</b>    " +
                    AngleValue("PITCH", angles.Pitch) + "    " +
                    AngleValue("ROLL", angles.Roll) + "    " +
                    AngleValue("YAW", angles.Yaw) + "\n";
@@ -538,12 +542,12 @@ namespace QuietBuildRotation.UI
             PlacementRuntime.CurrentRotationFrame == PlacementReferenceFrame.Local ? "LOCAL" : "WORLD";
 
         private static string BuildAxisGuideLegend() =>
-            "<b>" + RotationFrameLabel + " AXES</b>    " +
-            "<color=" + AxisGuidePalette.PitchHex + global::Runic.Localization.RunicText.Get("text_37e614ae0aa0") +
-            "    |    " +
-            "<color=" + AxisGuidePalette.RollHex + global::Runic.Localization.RunicText.Get("text_d2453c2a1958") +
-            "    |    " +
-            "<color=" + AxisGuidePalette.YawHex + global::Runic.Localization.RunicText.Get("text_14a5a5d1c855");
+            "<b>" + RotationFrameLabel + " AXES</b>\n" +
+            "<color=" + AxisGuidePalette.PitchHex + "><b>PITCH X</b></color>" +
+            "\n" +
+            "<color=" + AxisGuidePalette.RollHex + "><b>ROLL Z</b></color>" +
+            "\n" +
+            "<color=" + AxisGuidePalette.YawHex + "><b>YAW Y</b></color>";
 
         private static string BuildMatchHint()
         {
@@ -552,7 +556,7 @@ namespace QuietBuildRotation.UI
             AppendMatchHint(ref hint, PluginConfig.MatchPitch, "PITCH");
             AppendMatchHint(ref hint, PluginConfig.MatchRoll, "ROLL");
             AppendMatchHint(ref hint, PluginConfig.MatchYaw, "YAW");
-            return string.IsNullOrEmpty(hint) ? global::Runic.Localization.RunicText.Get("text_03d9b77bd890") : hint;
+            return string.IsNullOrEmpty(hint) ? "MATCH ORIENTATION" : hint;
         }
 
         private static void AppendMatchHint(
@@ -620,9 +624,9 @@ namespace QuietBuildRotation.UI
                 case OrientationAxis.Yaw: return "YAW";
                 case OrientationAxis.Pitch: return "PITCH";
                 case OrientationAxis.Roll: return "ROLL";
-                case OrientationAxis.Sway: return global::Runic.Localization.RunicText.Get("text_dd2fd124fc28");
-                case OrientationAxis.Heave: return global::Runic.Localization.RunicText.Get("text_641516508fe1");
-                case OrientationAxis.Surge: return global::Runic.Localization.RunicText.Get("text_7dbdab3f924e");
+                case OrientationAxis.Sway: return "SWAY X";
+                case OrientationAxis.Heave: return "HEAVE Y";
+                case OrientationAxis.Surge: return "SURGE Z";
                 default: return string.Empty;
             }
         }
@@ -650,12 +654,12 @@ namespace QuietBuildRotation.UI
 
             LayoutElement row = entry.GetComponent<LayoutElement>();
             if (!row) row = entry.AddComponent<LayoutElement>();
-            row.ignoreLayout = true;
+            row.ignoreLayout = false;
             row.flexibleWidth = 1f;
             label.richText = true;
             label.textWrappingMode = TextWrappingModes.Normal;
             label.overflowMode = TextOverflowModes.Ellipsis;
-            label.alignment = TextAlignmentOptions.Top;
+            label.alignment = TextAlignmentOptions.Center;
             label.raycastTarget = false;
             entry.SetActive(false);
             return label;
@@ -668,7 +672,8 @@ namespace QuietBuildRotation.UI
             GameObject root = new GameObject(
                 "RunicPrecision_OrientationReadout",
                 typeof(RectTransform),
-                typeof(LayoutElement));
+                typeof(LayoutElement),
+                typeof(HorizontalLayoutGroup));
             RectTransform rect = root.transform as RectTransform;
             rect.SetParent(selectedInfo, false);
             rect.localScale = Vector3.one;
@@ -681,6 +686,11 @@ namespace QuietBuildRotation.UI
             LayoutElement parentLayout = root.GetComponent<LayoutElement>();
             parentLayout.ignoreLayout = true;
 
+            _readoutLayout = root.GetComponent<HorizontalLayoutGroup>();
+            _readoutLayout.childControlHeight = true;
+            _readoutLayout.childControlWidth = true;
+            _readoutLayout.childForceExpandHeight = false;
+            _readoutLayout.childForceExpandWidth = true;
             return rect;
         }
 
@@ -711,6 +721,9 @@ namespace QuietBuildRotation.UI
             _topReserve = -_selectedPieceRect.anchoredPosition.y +
                           _selectedPieceRect.pivot.y *
                           _selectedPieceRect.rect.height;
+            _baseSlack = _selectedInfoRect.rect.height -
+                         _requirementsTop -
+                         _topReserve;
             if (_buildMenuHelpRect)
                 _buildMenuHelpBasePosition = _buildMenuHelpRect.anchoredPosition;
             _panelExtended = false;
@@ -761,7 +774,8 @@ namespace QuietBuildRotation.UI
             float localFontSize = fontSize / scaleY;
             float localMinimumFontSize = Mathf.Max(16f, fontSize * 0.58f) / scaleY;
             _styledRowHeight = Mathf.Ceil(fontSize * 4.25f / scaleY);
-            _styledLegendRowHeight = Mathf.Ceil(fontSize * 1.5f / scaleY);
+            _styledLegendRowHeight = _styledRowHeight;
+            _readoutLayout.spacing = HorizontalInset / scaleX;
 
             StyleText(_placeText, localFontSize, localMinimumFontSize);
             StyleText(_targetText, localFontSize, localMinimumFontSize);
@@ -769,6 +783,9 @@ namespace QuietBuildRotation.UI
             StyleRow(_placeEntry, _styledRowHeight);
             StyleRow(_targetEntry, _styledRowHeight);
             StyleRow(_axisGuideEntry, _styledLegendRowHeight);
+            SetColumnWeight(_placeEntry, 0.46f);
+            SetColumnWeight(_targetEntry, 0.40f);
+            SetColumnWeight(_axisGuideEntry, 0.14f);
             ResizeForActiveRows();
             RebuildLayout();
         }
@@ -803,13 +820,13 @@ namespace QuietBuildRotation.UI
                 _axisGuideActive ? legendRowHeight : 0f);
         }
 
-        private static void PositionEntry(GameObject entry, float left, float top, float width, float height)
+        private static void SetColumnWeight(GameObject entry, float weight)
         {
-            RectTransform rect = entry.transform as RectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = new Vector2(left, -top);
-            rect.sizeDelta = new Vector2(width, height);
+            LayoutElement column = entry.GetComponent<LayoutElement>();
+            // Explicit widths prevent TMP's preferred string width from skewing the columns.
+            column.minWidth = 0f;
+            column.preferredWidth = 0f;
+            column.flexibleWidth = weight;
         }
 
         private static void ResizeForActiveRows()
@@ -853,15 +870,13 @@ namespace QuietBuildRotation.UI
             float horizontalInset = HorizontalInset / scaleX;
             float lowerPadding = PanelPadding / scaleY;
             float upperPadding = PanelPadding / scaleY;
-            // The native selected-piece description occupies the middle column of the SAME
-            // row. Its top anchor follows the shorter panel down; requirements stay below it.
-            float rowHeight = Mathf.Max(contentHeight, _topReserve - upperPadding);
-            float panelHeight = _requirementsTop + lowerPadding + rowHeight + upperPadding;
-            float extension = panelHeight - _panelBaseSize.y;
+            float extension = Mathf.Max(
+                0f,
+                contentHeight + lowerPadding + upperPadding - _baseSlack);
 
             Vector2 desiredSize = new Vector2(
                 HorizontalPanelWidth(scaleX),
-                panelHeight);
+                _panelBaseSize.y + extension);
             Vector2 desiredPosition = new Vector2(
                 _selectedInfoRect.anchoredPosition.x,
                 _panelBasePosition.y + extension * _selectedInfoRect.pivot.y);
@@ -877,19 +892,7 @@ namespace QuietBuildRotation.UI
                 _requirementsTop + lowerPadding);
             _readoutRoot.offsetMax = new Vector2(
                 -horizontalInset,
-                -upperPadding);
-
-            float width = desiredSize.x - 2f * horizontalInset;
-            float centerWidth = _selectedPieceRect.rect.width * Mathf.Abs(_selectedPieceRect.localScale.x) +
-                                2f * Mathf.Abs(_selectedPieceRect.anchoredPosition.x);
-            float gap = HorizontalInset / scaleX;
-            float sideWidth = Mathf.Max(1f, (width - centerWidth - 2f * gap) * 0.5f);
-            float legendHeight = _axisGuideActive ? _styledLegendRowHeight : 0f;
-            float legendGap = _axisGuideActive ? 4f / scaleY : 0f;
-            PositionEntry(_placeEntry, 0f, 0f, sideWidth,
-                Mathf.Max(1f, rowHeight - legendHeight - legendGap));
-            PositionEntry(_targetEntry, width - sideWidth, 0f, sideWidth, rowHeight);
-            PositionEntry(_axisGuideEntry, 0f, rowHeight - legendHeight, sideWidth, legendHeight);
+                -(_topReserve + upperPadding));
 
             if (_buildMenuHelpRect &&
                 (!_panelExtended ||
@@ -1034,37 +1037,6 @@ namespace QuietBuildRotation.UI
         {
             if (_layoutRoot)
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_layoutRoot);
-            SynchronizeReadoutFontSizes();
-        }
-
-        private static void SynchronizeReadoutFontSizes()
-        {
-            // Fit both strings independently, then lock both to the smaller result. Refit
-            // whenever their text or rectangles change, rather than letting Target grow.
-            float sharedSize = float.MaxValue;
-            if (_placeActive && _placeText && _placeText.gameObject.activeInHierarchy)
-            {
-                _placeText.enableAutoSizing = true;
-                _placeText.ForceMeshUpdate();
-                sharedSize = Mathf.Min(sharedSize, _placeText.fontSize);
-            }
-            if (_targetActive && _targetText && _targetText.gameObject.activeInHierarchy)
-            {
-                _targetText.enableAutoSizing = true;
-                _targetText.ForceMeshUpdate();
-                sharedSize = Mathf.Min(sharedSize, _targetText.fontSize);
-            }
-            if (sharedSize == float.MaxValue) return;
-            ApplySharedFontSize(_placeText, sharedSize);
-            ApplySharedFontSize(_targetText, sharedSize);
-        }
-
-        private static void ApplySharedFontSize(TMP_Text text, float size)
-        {
-            if (!text) return;
-            text.enableAutoSizing = false;
-            text.fontSize = size;
-            if (text.gameObject.activeInHierarchy) text.ForceMeshUpdate();
         }
 
         private static void LogFirstActivation()

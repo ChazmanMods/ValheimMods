@@ -19,9 +19,8 @@ namespace RunicSentinelClient.Tests
         private static readonly string HashA = new string('a', 64);
         private static readonly string HashB = new string('b', 64);
 
-        private static int Main(string[] args)
+        private static int Main()
         {
-            if (args.Length == 1 && args[0] == "--building-limits") return RunicSentinel.Tests.BuildingLimitsTests.Run();
             var tests = new Action[]
             {
                 ProfileCanonicalizationIsStable,
@@ -207,7 +206,7 @@ namespace RunicSentinelClient.Tests
             string[] forbiddenReferences =
             {
                 "RunicSentinel", "RunicSafety", "RunicCore", "RunicPersistence",
-                "com.rlabrecque.steamworks.net",
+                "assembly_utils", "com.rlabrecque.steamworks.net",
                 "UnityEngine.IMGUIModule", "UnityEngine.TextRenderingModule"
             };
             foreach (string forbidden in forbiddenReferences)
@@ -302,9 +301,6 @@ namespace RunicSentinelClient.Tests
                 StringComparison.Ordinal));
             string transportSource = File.ReadAllText(Path.Combine(
                 root, "RunicSentinelClient", "Runtime", "ClientAdmissionTransport.cs"));
-            var translations=System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(Path.Combine(root,"RunicSentinelClient","Translations","RunicSentinelClient","English.json")));
-            foreach(var translation in translations)
-                transportSource=transportSource.Replace("global::Runic.Localization.RunicText.Get(\""+translation.Key+"\")",System.Text.Json.JsonSerializer.Serialize(translation.Value));
             int attachStart = transportSource.IndexOf(
                 "internal bool AttachServerPeer", StringComparison.Ordinal);
             int tickStart = transportSource.IndexOf(
@@ -336,7 +332,7 @@ namespace RunicSentinelClient.Tests
                 File.ReadAllText(Path.Combine(root, "RunicSentinelClient", "manifest.json")));
             Equal("RunicSentinelClient",
                 manifest.RootElement.GetProperty("name").GetString());
-            Equal("1.0.4",
+            Equal("1.0.1",
                 manifest.RootElement.GetProperty("version_number").GetString());
             string[] dependencies = manifest.RootElement.GetProperty("dependencies")
                 .EnumerateArray().Select(value => value.GetString()).ToArray();

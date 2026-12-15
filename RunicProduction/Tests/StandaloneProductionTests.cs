@@ -29,7 +29,7 @@ namespace RunicProduction.Tests
                 Case("legacy stable token fields remain format-compatible", TokenFieldsAreCompatible),
                 Case("stable tokens are canonical lowercase nonempty GUIDs", TokensAreCanonical),
                 Case("link and catalog storage keys preserve their namespace", StorageKeysAreCompatible),
-                Case("runtime and package are 1.0.17", VersionsMatchPublishedPackage),
+                Case("runtime and package are 1.0.8", VersionsMatchPublishedPackage),
                 Case("station role matrix matches supported gameplay", RoleMatrixIsExact),
                 Case("mouse gestures map exactly to input output and replenish", MouseGesturesAreExact),
                 Case("output gestures arm from the station without a physical output sub-target", StationLevelOutputControlsAreExact),
@@ -110,7 +110,7 @@ namespace RunicProduction.Tests
 
         private static void ManifestIsStandalone()
         {
-            string source = Runic.Tests.LocalizedSource.ReadAllText(PathInMod("manifest.json"));
+            string source = File.ReadAllText(PathInMod("manifest.json"));
             Contains(source, "denikson-BepInExPack_Valheim-5.4.2350");
             NotContains(source, "Chazman-RunicCore");
             NotContains(source, "Chazman-RunicPersistence");
@@ -120,8 +120,7 @@ namespace RunicProduction.Tests
 
         private static void ProjectIsStandalone()
         {
-            string source = Runic.Tests.LocalizedSource.ReadAllText(PathInMod("RunicProduction.csproj"));
-            Contains(source, "InventorySafety");
+            string source = File.ReadAllText(PathInMod("RunicProduction.csproj"));
             NotContains(source, "ProjectReference");
             NotContains(source, "RunicCore");
             NotContains(source, "RunicPersistence");
@@ -131,7 +130,7 @@ namespace RunicProduction.Tests
 
         private static void PluginIsStandalone()
         {
-            string source = Runic.Tests.LocalizedSource.ReadAllText(PathInMod("Plugin.cs"));
+            string source = File.ReadAllText(PathInMod("Plugin.cs"));
             NotContains(source, "BepInDependency");
             NotContains(source, "RunicRegistry");
             NotContains(source, "RegisterService");
@@ -193,11 +192,11 @@ namespace RunicProduction.Tests
 
         private static void RuntimeNeverTransfersOwnership()
         {
-            string source = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string source = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
             Contains(source, "IsOwner()");
             Contains(source, "TrySynchronizeLocallyOwnedContainer");
-            string access = Runic.Tests.LocalizedSource.ReadAllText(PathInMod("Integration", "ValheimAccess.cs"));
+            string access = File.ReadAllText(PathInMod("Integration", "ValheimAccess.cs"));
             Contains(access, "GetByteArray(ZDOVars.s_items)");
             NotContains(access, "GetString(ZDOVars.s_items");
             Contains(access, "ProductionInventoryPayloadComparison.MatchesLoaded");
@@ -222,18 +221,15 @@ namespace RunicProduction.Tests
             NotContains(source, "ZRoutedRpc");
             NotContains(source, "Register<ZPackage>");
             NotContains(source, "ProductionDirectRpc");
-            string access = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string access = File.ReadAllText(PathInMod(
                 "Integration", "ValheimAccess.cs"));
             Contains(access, "RPC_SetSlotVisual");
-            string handoff = Runic.Tests.LocalizedSource.ReadAllText(PathInMod("Integration", "ProductionChestHandoff.cs"));
-            Contains(handoff, "RunicAutomation.ContainerAuthority.TryAcquire");
-            Contains(handoff, "ValheimAccess.Zdo(station)?.GetOwner() == sender");
+            string handoff = File.ReadAllText(PathInMod("Integration", "ProductionChestHandoff.cs"));
+            Contains(handoff, "Register<ZDOID, long, string>");
+            Contains(handoff, "stationZdo.GetOwner() != sender");
             Contains(handoff, "TrySynchronizeLocallyOwnedContainer");
-            string shared = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(ModRoot(), "..", "Shared", "InventorySafety", "ContainerAuthority.cs"));
-            Contains(shared, "Register<string, ZDOID, long, string>");
-            Contains(shared, "zdo.Set(Receipt, nonce)");
-            Contains(shared, "zdo.SetOwner(sender)");
-            NotContains(shared, "RemoveItem");
+            Contains(handoff, "zdo.Set(ReceiptKey, nonce)");
+            Contains(handoff, "zdo.SetOwner(sender)");
             NotContains(handoff, "ClaimOwnership");
             NotContains(handoff, "Player.m_localPlayer");
             NotContains(handoff, "ZPackage");
@@ -241,7 +237,7 @@ namespace RunicProduction.Tests
 
         private static void HandoffAuthorizationIsExact()
         {
-            string source = Runic.Tests.LocalizedSource.ReadAllText(PathInMod("Integration", "ProductionRuntime.cs"));
+            string source = File.ReadAllText(PathInMod("Integration", "ProductionRuntime.cs"));
             string pending = source.Substring(source.IndexOf("private static void TryActivatePendingReplenishment",
                 StringComparison.Ordinal));
             pending = pending.Substring(0, pending.IndexOf("private static bool SameTargetSet", StringComparison.Ordinal));
@@ -297,11 +293,11 @@ namespace RunicProduction.Tests
 
         private static void StorageKeysAreCompatible()
         {
-            string links = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string links = File.ReadAllText(PathInMod(
                 "Integration", "ProductionLinkStore.cs"));
-            string plans = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string plans = File.ReadAllText(PathInMod(
                 "Integration", "ReplenishmentPlanStore.cs"));
-            string catalogs = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string catalogs = File.ReadAllText(PathInMod(
                 "Integration", "MultiReplenishmentCatalogStore.cs"));
             Contains(links, "Plugin.ModuleId + \".\" + localName");
             Contains(plans, "Plugin.ModuleId + \".stock.plan.record\"");
@@ -313,12 +309,12 @@ namespace RunicProduction.Tests
 
         private static void VersionsMatchPublishedPackage()
         {
-            Equal("1.0.17", Plugin.Version);
-            Contains(Runic.Tests.LocalizedSource.ReadAllText(PathInMod("manifest.json")),
-                "\"version_number\": \"1.0.17\"");
-            Contains(Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            Equal("1.0.8", Plugin.Version);
+            Contains(File.ReadAllText(PathInMod("manifest.json")),
+                "\"version_number\": \"1.0.8\"");
+            Contains(File.ReadAllText(PathInMod(
                 "Properties", "AssemblyInfo.cs")),
-                "AssemblyInformationalVersion(\"1.0.17\")");
+                "AssemblyInformationalVersion(\"1.0.8\")");
         }
 
         private static void RoleMatrixIsExact()
@@ -329,13 +325,6 @@ namespace RunicProduction.Tests
             Require(method != null);
             bool Allows(ProductionStationKind station, ProductionLinkRole role) =>
                 (bool)method.Invoke(null, new object[] { station, role });
-            foreach (var collector in new[] { ProductionStationKind.SapExtractor, ProductionStationKind.WispFountain })
-            {
-                Require(Allows(collector, ProductionLinkRole.Output));
-                Require(!Allows(collector, ProductionLinkRole.Input));
-                Require(!Allows(collector, ProductionLinkRole.Fuel));
-                Require(!Allows(collector, ProductionLinkRole.Replenishment));
-            }
             Require(Allows(ProductionStationKind.Beehive, ProductionLinkRole.Output));
             Require(!Allows(ProductionStationKind.Beehive, ProductionLinkRole.Input));
             Require(!Allows(ProductionStationKind.Beehive, ProductionLinkRole.Fuel));
@@ -387,9 +376,9 @@ namespace RunicProduction.Tests
                     0),
                 "Fuel Input");
 
-            string input = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string input = File.ReadAllText(PathInMod(
                 "Integration", "ProductionLinkInput.cs"));
-            string runtime = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string runtime = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
             Contains(input, "KeyCode.LeftAlt");
             Contains(input, "KeyCode.RightAlt");
@@ -414,7 +403,7 @@ namespace RunicProduction.Tests
 
         private static void StationLevelOutputControlsAreExact()
         {
-            string runtime = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string runtime = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
             Contains(runtime, "TryBeginLinkSelection(");
             Contains(runtime, "ProductionLinkGesturePolicy.RequestedRole(button)");
@@ -449,7 +438,7 @@ namespace RunicProduction.Tests
                 bounded, RoleLink(ProductionLinkRole.Output, 12), 2,
                 out _, out _, out _));
 
-            string runtime = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string runtime = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
             Contains(runtime, "ResolveRoleEndpoints(");
             Contains(runtime, "ProductionRoleLinkCatalogStore.Publish");
@@ -458,13 +447,13 @@ namespace RunicProduction.Tests
 
         private static void RelayChestRolesAreIndependent()
         {
-            string runtime = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string runtime = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
             NotContains(runtime, "TargetConflictsWithOtherRole");
             NotContains(runtime, "already used by an incompatible role");
             Contains(runtime, "ProtectedDestinationIds(station)");
             Contains(runtime, "protectedDestinations.Remove(linked.Zdo.m_uid)");
-            string readme = Runic.Tests.LocalizedSource.ReadAllText(PathInMod("README.md"));
+            string readme = File.ReadAllText(PathInMod("README.md"));
             Contains(readme, "Output of one station and the Input of another");
         }
 
@@ -488,9 +477,9 @@ namespace RunicProduction.Tests
             Require(!ProductionLinkInput.ShouldSuppress("Block", 12));
             ProductionLinkInput.Reset();
 
-            string patches = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string patches = File.ReadAllText(PathInMod(
                 "Integration", "HarmonyPatches.cs"));
-            string input = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string input = File.ReadAllText(PathInMod(
                 "Integration", "ProductionLinkInput.cs"));
             Contains(patches, "ProductionPlayerUpdateInputPatch");
             Contains(patches, "ProductionConsumedButtonPatch");
@@ -547,9 +536,9 @@ namespace RunicProduction.Tests
             Require(output.r > 0.95f && output.g > 0.7f && output.b < 0.1f);
             Require(replenish.g > 0.95f && replenish.b > 0.75f && replenish.r < 0.1f);
 
-            string highlight = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string highlight = File.ReadAllText(PathInMod(
                 "Integration", "ProductionLinkHighlight.cs"));
-            string runtime = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string runtime = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
             Contains(highlight, "LineRenderer");
             Contains(highlight,
@@ -576,11 +565,11 @@ namespace RunicProduction.Tests
 
         private static void FireplaceFuelIsExact()
         {
-            string runtime = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string runtime = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
-            string access = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string access = File.ReadAllText(PathInMod(
                 "Integration", "ValheimAccess.cs"));
-            string patches = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string patches = File.ReadAllText(PathInMod(
                 "Integration", "HarmonyPatches.cs"));
             Contains(runtime, "RunFireplace(Fireplace station)");
             Contains(runtime, "station.m_fuelItem.gameObject");
@@ -593,11 +582,11 @@ namespace RunicProduction.Tests
 
         private static void RequestedStockWorkflowsAreExplicit()
         {
-            string runtime = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string runtime = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
-            string configuration = Runic.Tests.LocalizedSource.ReadAllText(PathInMod("Configuration.cs"));
-            string example = Runic.Tests.LocalizedSource.ReadAllText(PathInMod("RunicProduction.cfg.example"));
-            string mutation = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string configuration = File.ReadAllText(PathInMod("Configuration.cs"));
+            string example = File.ReadAllText(PathInMod("RunicProduction.cfg.example"));
+            string mutation = File.ReadAllText(PathInMod(
                 "Integration", "ExactStockInventoryMutation.cs"));
             Contains(runtime, "TryPrepareCompositeSources(");
             Contains(runtime, "ApplyCompositeSourcesToDestination(");
@@ -839,7 +828,7 @@ namespace RunicProduction.Tests
 
         private static void PlannedInputsFailClosed()
         {
-            string source = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string source = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
             Equal(2, Count(source, "else if (HasReplenishmentRecord("));
             Contains(source, "state == StoredRecordState.Invalid");
@@ -847,7 +836,7 @@ namespace RunicProduction.Tests
 
         private static void RuntimeHasLocalRollback()
         {
-            string source = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string source = File.ReadAllText(PathInMod(
                 "Integration", "ProductionRuntime.cs"));
             Contains(source, "ApplyBefore(source.Inventory)");
             Contains(source, "ApplyBefore(destination.Inventory)");
@@ -857,7 +846,7 @@ namespace RunicProduction.Tests
 
         private static void OutputHookHasVanillaFallback()
         {
-            string source = Runic.Tests.LocalizedSource.ReadAllText(PathInMod(
+            string source = File.ReadAllText(PathInMod(
                 "Integration", "HarmonyPatches.cs"));
             Contains(source, "return !ProductionRuntime.TryDepositProducedOutput");
             Contains(source, "return true;");

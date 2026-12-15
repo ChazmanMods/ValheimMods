@@ -34,7 +34,7 @@ namespace RunicInteraction.Tests
         private static void AllTargetsResolve()
         {
             Type[] patches = PatchTypes();
-            TestAssert.Equal(23, patches.Length);
+            TestAssert.Equal(24, patches.Length);
             foreach (Type patch in patches)
             {
                 HarmonyPatch attribute = TestAssert.NotNull(
@@ -87,6 +87,9 @@ namespace RunicInteraction.Tests
 
         private static void DoorPatchUsesInteraction()
         {
+            TestAssert.True(IlReader.Calls(
+                Method(typeof(DoorStateAutoClosePatch), "Postfix"),
+                typeof(DoorAutoCloseRuntime), "ObserveState"));
             HarmonyPatch attribute = typeof(DoorInteractAutoClosePatch).GetCustomAttributes<HarmonyPatch>().Single();
             TestAssert.Equal(typeof(Door), attribute.info.declaringType);
             TestAssert.Equal(nameof(Door.Interact), attribute.info.methodName);

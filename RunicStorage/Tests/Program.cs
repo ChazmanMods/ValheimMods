@@ -9,34 +9,10 @@ namespace RunicStorage.Tests
 {
     internal static class Program
     {
-        private static int Main(string[] args)
+        private static int Main()
         {
             var tests = new (string Name, Action Run)[]
             {
-                ("SmartSortIncrementalPreviewCancellation", SmartSortTests.IncrementalPreviewIsCancellableAndEquivalent),
-                ("TrashSelectionAndProtectedCells", TrashTests.SelectionAndProtectedCells),
-                ("TrashUsesInstalledGameKeyboardInput", TrashUsesInstalledGameKeyboardInput),
-                ("TrashConfirmDeletesOnlySelected", TrashTests.ConfirmDeletesOnlySelectedAndPreservesSurvivors),
-                ("TrashChangedStacksAndNewLocksReject", TrashTests.ChangedStacksAndNewLocksRejectWholeConfirmation),
-                ("TrashRollbackAndForeignChanges", TrashTests.FailureRestoresDeletionAndForeignChangesBlock),
-                ("SmartSortConfiguredDestinationsPreserveContentsAndOverflow", SmartSortTests.ConfiguredDestinationsPreserveContentsAndOverflow),
-                ("SmartSortConfiguredRulesPriorityAndEmptyDestinations", SmartSortTests.ConfiguredRulesPriorityAndEmptyDestinations),
-                ("SmartSortPersistenceAndAuthorityFailure", SmartSortTests.PersistenceAndAuthorityFailure),
-                ("SmartSortFullChestsAndConsolidation", SmartSortTests.FullChestsAndConsolidation),
-                ("SmartSortMetadataCapacityAnd200RandomLayouts", SmartSortTests.MetadataCapacityAndRandomizedConservation),
-                ("SmartSortStaleDeniedAndInvalidPlans", SmartSortTests.StaleDeniedAndInvalidPlans),
-                ("SmartSortRollbackAndForeignEdits", SmartSortTests.PublicationRollbackAndForeignEdits),
-                ("SmartSortCategoriesAndManualOptOut", SmartSortTests.CategoriesAndManualOptOut),
-
-                ("SingleStackSelectionConservesOtherStacks", TransferRegressionTests.SingleStackSelectionConservesOtherStacks),
-                ("SingleStackRoutesRespectUiAndAuthority", SingleStackRoutesRespectUiAndAuthority),
-                ("LabelBendPersistenceAndMigration", ChestLabelTests.BendPersistenceAndMigration),
-                ("DrawerConfigAndSynchronization", DrawerCompatibilityTests.ConfigAndSynchronization),
-                ("DrawerDepositAndRestock", DrawerCompatibilityTests.DepositAndRestockConserveItems),
-                ("DrawerMetadataAndRollback", DrawerCompatibilityTests.MetadataAndRollback),
-                ("SpawnedItemsFollowNativeDrawerBehavior", DrawerCompatibilityTests.SpawnedItemsFollowNativeDrawerBehavior),
-                ("EmojiSelectionAndUnicodeBoundaries", EmojiRegressionTests.Run),
-                ("EmojiLabelsSurviveEncodingAndRejectBrokenPairs", ChestLabelTests.EmojiRoundTrip),
                 ("PaletteAndApproximation", ChestLabelTests.PaletteAndApproximation),
                 ("BiomeAutomaticLabel", ChestLabelTests.BiomeAutomaticLabel),
                 ("LabelFacesReadFromChestFront", ChestLabelTests.LabelFacesReadFromChestFront),
@@ -55,15 +31,12 @@ namespace RunicStorage.Tests
                 ("LabelAndRulesRoundTrip", ChestRulesTests.LabelAndRulesRoundTrip),
                 ("RejectMalformedAndBoundMemory", ChestRulesTests.RejectMalformedAndBoundMemory),
                 ("EmptyChestRuleUsesGuardedTransfer", ChestRulesTests.EmptyChestRuleUsesGuardedTransfer),
-                ("ForeignCallbackEditBlocksFurtherTransfers", TransferRegressionTests.ForeignCallbackEditBlocksFurtherTransfers),
-                ("RecoveryDenialAndChestOnlyScopeAreDistinct", TransferRegressionTests.RecoveryDenialAndChestOnlyScopeAreDistinct),
-                ("CallbackCannotStartNestedTransfer", TransferRegressionTests.CallbackCannotStartNestedTransfer),
                 ("DetachedStacksCannotMoveAgain", TransferRegressionTests.DetachedStacksCannotMoveAgain),
                 ("WornToolDoesNotBlockTransfer", TransferRegressionTests.WornToolDoesNotBlockTransfer),
                 ("RollbackPreservesReferencesAndMetadata", TransferRegressionTests.RollbackPreservesReferencesAndMetadata),
                 ("FullAndOwnershipFailuresAreDistinct", TransferRegressionTests.FullAndOwnershipFailuresAreDistinct),
                 ("PermissionAndLeaseChecksRemain", TransferRegressionTests.PermissionAndLeaseChecksRemain),
-                ("ChestPayloadIgnoresDurability", TransferRegressionTests.ChestPayloadIgnoresDurability),
+                ("ChestPayloadAllowsOnlyNativeRounding", TransferRegressionTests.ChestPayloadAllowsOnlyNativeRounding),
                 ("PartialStacksAndDifferentMetadataArePreserved", TransferRegressionTests.PartialStacksAndDifferentMetadataArePreserved),
                 ("PlannerUsesNearestEligibleContainers", PlannerUsesNearestEligibleContainers),
                 ("InstalledValheim10StorageContractsMatch", InstalledValheim10StorageContractsMatch),
@@ -96,11 +69,8 @@ namespace RunicStorage.Tests
                 ("MutationsRequireNativeOwnership", MutationsRequireNativeOwnership)
             };
             int failures = 0;
-            int executed = 0;
             foreach ((string name, Action run) in tests)
             {
-                if (args.Length > 0 && !args.Contains(name, StringComparer.Ordinal)) continue;
-                executed++;
                 try { run(); Console.WriteLine("PASS " + name); }
                 catch (Exception exception)
                 {
@@ -108,28 +78,8 @@ namespace RunicStorage.Tests
                     Console.Error.WriteLine("FAIL " + name + ": " + exception.Message);
                 }
             }
-            Console.WriteLine((executed - failures) + "/" + executed + " tests passed.");
+            Console.WriteLine((tests.Length - failures) + "/" + tests.Length + " tests passed.");
             return failures == 0 ? 0 : 1;
-        }
-
-        private static void TrashUsesInstalledGameKeyboardInput()
-        {
-            string managed = Path.Combine(Environment.GetEnvironmentVariable("VALHEIM_INSTALL") ?? @"E:\SteamLibrary\steamapps\common\Valheim", "valheim_Data", "Managed");
-            using var input = AssemblyDefinition.ReadAssembly(Path.Combine(managed, "assembly_utils.dll"));
-            var zinput = Type(input, "ZInput");
-            Method(zinput, "GetKey", "UnityEngine.KeyCode", "System.Boolean");
-            Method(zinput, "GetKeyDown", "UnityEngine.KeyCode", "System.Boolean");
-            using var plugin = AssemblyDefinition.ReadAssembly(Path.Combine(Root(), "bin", "Release", "netstandard2.1", "RunicStorage.dll"));
-            var trash = Type(plugin, "RunicStorage.Runtime.InventoryTrash");
-            var calls = trash.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions)
-                .Select(i => i.Operand).OfType<MethodReference>().ToArray();
-            False(calls.Any(m => m.DeclaringType.FullName == "UnityEngine.Input"),
-                "Trash must read the installed game's input backend, not legacy Unity keyboard state.");
-            var chord = trash.Methods.Single(m => m.Name == "OwnsTrashChord").Body.Instructions
-                .Select(i => i.Operand).OfType<MethodReference>();
-            Equal(4, chord.Count(m => m.DeclaringType.Name == "ZInput" && m.Name == "GetKey"));
-            True(calls.Any(m => m.DeclaringType.Name == "ZInput" && m.Name == "GetKeyDown"),
-                "Dialog Escape must use the same input backend.");
         }
 
         private static void InstalledModalInputContractsMatch()
@@ -164,9 +114,6 @@ namespace RunicStorage.Tests
             string managed = Path.Combine(install, "valheim_Data", "Managed");
             using AssemblyDefinition game = AssemblyDefinition.ReadAssembly(
                 Path.Combine(managed, "assembly_valheim.dll"));
-            Field(Type(game, "Container"), "m_lastRevision", "System.UInt32");
-            Field(Type(game, "Container"), "m_loading", "System.Boolean");
-            Method(Type(game, "Container"), "Load");
             using AssemblyDefinition input = AssemblyDefinition.ReadAssembly(
                 Path.Combine(managed, "assembly_utils.dll"));
 
@@ -181,9 +128,6 @@ namespace RunicStorage.Tests
             Field(container, "m_loading", "System.Boolean");
 
             TypeDefinition gui = Type(game, "InventoryGui");
-            Method(gui, "OnSelectedItem", "InventoryGrid", "ItemDrop/ItemData", "Vector2i", "InventoryGrid/Modifier");
-            var mouseDown = Method(Type(game, "InventoryGrid"), "OnLeftDown", "UIInputHandler");
-            True(mouseDown.Body.Instructions.Any(i => i.Operand is FieldReference f && f.Name == "m_onSelected"));
             Field(gui, "m_currentContainer", "Container");
             Field(gui, "m_dragItem", "ItemDrop/ItemData");
             Field(gui, "m_splitDialog", "SplitDialog");
@@ -300,26 +244,6 @@ namespace RunicStorage.Tests
             Equal(StorageActionKind.SortOpenedContainer, request.Action);
         }
 
-        private static void SingleStackRoutesRespectUiAndAuthority()
-        {
-            var request = new StorageActionRequest(StorageActionKind.QuickStackSingle, StorageInputOrigin.Keyboard);
-            foreach (bool chestOpen in new[] { false, true })
-            {
-                Equal(StorageRouteOutcome.Execute, StorageActionRouter.Route(request,
-                    new StorageRouteContext(true, false, false, true, chestOpen, false, false)).Outcome);
-            }
-            foreach (var blocked in new[]
-            {
-                new StorageRouteContext(false, false, false, true, true, false, false),
-                new StorageRouteContext(true, true, false, true, true, false, false),
-                new StorageRouteContext(true, false, true, true, true, false, false),
-                new StorageRouteContext(true, false, false, false, false, false, false),
-                new StorageRouteContext(true, false, false, true, true, true, false),
-                new StorageRouteContext(true, false, false, true, true, false, true),
-                new StorageRouteContext(true, false, false, true, true, false, false, false)
-            }) Equal(StorageRouteOutcome.Blocked, StorageActionRouter.Route(request, blocked).Outcome);
-        }
-
         private static void MutationRoutesRequireLocalOwnership()
         {
             StorageActionRequest request = new StorageActionRequest(
@@ -340,10 +264,10 @@ namespace RunicStorage.Tests
 
         private static void SearchDoesNotDescribeUnsynchronizedContainersAsEmpty()
         {
-            string actions = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
-                Root(), "Runtime", "StorageActions.cs")).Replace("\r\n", "\n");
+            string actions = File.ReadAllText(Path.Combine(
+                Root(), "Runtime", "StorageActions.cs"));
             True(actions.Contains("inventory.synchronization-unavailable", StringComparison.Ordinal));
-            True(Runic.Localization.RunicText.English("text_15bfeaf3d177").Contains("could not be synchronized", StringComparison.Ordinal));
+            True(actions.Contains("could not be synchronized", StringComparison.Ordinal));
             True(actions.Contains("else\n\t\t\t{\n\t\t\t\tMessage(player, \"Runic Storage: the nearby synchronized containers are empty.\")", StringComparison.Ordinal));
         }
 
@@ -359,8 +283,8 @@ namespace RunicStorage.Tests
             }
 
             string root = Root();
-            string actions = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "Runtime", "StorageActions.cs"));
-            string panel = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "Runtime", "StorageSearchPanel.cs"));
+            string actions = File.ReadAllText(Path.Combine(root, "Runtime", "StorageActions.cs"));
+            string panel = File.ReadAllText(Path.Combine(root, "Runtime", "StorageSearchPanel.cs"));
             True(actions.Contains("TryGetExactOpenedLocalOwnerInventory", StringComparison.Ordinal));
             True(actions.Contains("StorageSearchEntry", StringComparison.Ordinal));
             True(panel.Contains("StorageSearchHighlight", StringComparison.Ordinal));
@@ -370,9 +294,9 @@ namespace RunicStorage.Tests
         private static void SearchPanelKeepsCursorAndKeyboardFocus()
         {
             string root = Root();
-            string panel = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string panel = File.ReadAllText(Path.Combine(
                 root, "Runtime", "StorageSearchPanel.cs"));
-            string patches = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string patches = File.ReadAllText(Path.Combine(
                 root, "Runtime", "ContainerPatches.cs"));
             True(panel.Contains("RenewCursorLease", StringComparison.Ordinal));
             True(panel.Contains("_filterInput.Select()", StringComparison.Ordinal));
@@ -406,9 +330,9 @@ namespace RunicStorage.Tests
             False(noPointerClick.ShouldSuppress("Attack", false, false, 21));
 
             string root = Root();
-            string panel = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string panel = File.ReadAllText(Path.Combine(
                 root, "Runtime", "StorageSearchPanel.cs"));
-            string patches = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string patches = File.ReadAllText(Path.Combine(
                 root, "Runtime", "ControllerInputPatches.cs"));
             True(patches.Contains("StorageSearchEscapeKeyPatch", StringComparison.Ordinal));
             True(patches.Contains("ShouldSuppressEscape(key)", StringComparison.Ordinal));
@@ -449,8 +373,8 @@ namespace RunicStorage.Tests
             True(large.PreferredWindowHeight > normal.PreferredWindowHeight);
 
             string root = Root();
-            string config = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "PluginConfig.cs"));
-            string panel = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string config = File.ReadAllText(Path.Combine(root, "PluginConfig.cs"));
+            string panel = File.ReadAllText(Path.Combine(
                 root, "Runtime", "StorageSearchPanel.cs"));
             True(config.Contains("SearchMenuFontSize", StringComparison.Ordinal));
             True(config.Contains(
@@ -489,7 +413,7 @@ namespace RunicStorage.Tests
 
         private static void SearchHighlightUsesIndependentFailClosedRingVisuals()
         {
-            string panel = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string panel = File.ReadAllText(Path.Combine(
                 Root(), "Runtime", "StorageSearchPanel.cs"));
             True(panel.Contains(
                 "new GameObject(\"RunicStorageSearchRing\" + index)",
@@ -513,12 +437,11 @@ namespace RunicStorage.Tests
         private static void SearchMenuUsesNativeValheimCanvasWithoutAtlasRasterization()
         {
             string root = Root();
-            string theme = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string theme = File.ReadAllText(Path.Combine(
                 root, "Runtime", "StorageSearchVanillaTheme.cs"));
-            string panel = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string panel = File.ReadAllText(Path.Combine(
                 root, "Runtime", "StorageSearchPanel.cs"));
-            string project = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "RunicStorage.csproj"));
-            panel += Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "Runtime", "StorageTextFactory.cs"));
+            string project = File.ReadAllText(Path.Combine(root, "RunicStorage.csproj"));
 
             foreach (string vanillaContract in new[]
                      {
@@ -605,9 +528,9 @@ namespace RunicStorage.Tests
 		private static void FirstUseReconcilesLoadedContainers()
 		{
 			string root = Root();
-			string index = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+			string index = File.ReadAllText(Path.Combine(
 				root, "Runtime", "ContainerIndex.cs"));
-			string actions = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+			string actions = File.ReadAllText(Path.Combine(
 				root, "Runtime", "StorageActions.cs"));
 			True(index.Contains("RefreshLoadedContainers()", StringComparison.Ordinal));
 			True(index.Contains("FindObjectsByType<Container>", StringComparison.Ordinal));
@@ -628,9 +551,9 @@ namespace RunicStorage.Tests
 				FirstUseDiscoveryRetryPolicy.MaximumRetries, 0, 0, 0));
 
 			string root = Root();
-			string actions = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+			string actions = File.ReadAllText(Path.Combine(
 				root, "Runtime", "StorageActions.cs"));
-			string plugin = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "Plugin.cs"));
+			string plugin = File.ReadAllText(Path.Combine(root, "Plugin.cs"));
 			True(actions.Contains("discovery.pending", StringComparison.Ordinal));
 			True(actions.Contains("TickDeferredActions", StringComparison.Ordinal));
 			True(plugin.Contains("_actions.TickDeferredActions(context)", StringComparison.Ordinal));
@@ -647,11 +570,11 @@ namespace RunicStorage.Tests
         private static void HoverReadsValheimOneRawInventoryPayload()
         {
             string root = Root();
-            string hover = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string hover = File.ReadAllText(Path.Combine(
                 root,
                 "Runtime",
                 "ContainerHoverContents.cs"));
-            string authority = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string authority = File.ReadAllText(Path.Combine(
                 root,
                 "Runtime",
                 "StorageContainerAuthority.cs"));
@@ -684,18 +607,13 @@ namespace RunicStorage.Tests
         private static void PackageHasNoRuntimeFoundationDependency()
         {
             string root = Root();
-            string project = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "RunicStorage.csproj"));
-            string manifest = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "manifest.json"));
-            string plugin = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "Plugin.cs"));
-            True(project.Contains("InventorySafety"));
-            Reject(project + manifest + plugin, "RunicAutomation.csproj", "Chazman-RunicAutomation");
-            const string optionalInventory = "[BepInDependency(\"chazman.RunicInventory\", BepInDependency.DependencyFlags.SoftDependency)]";
-            True(plugin.Contains(optionalInventory), "RunicInventory compatibility must remain optional.");
-            Reject(plugin.Replace(optionalInventory, ""), "BepInDependency");
-            Reject(project, "RunicPersistence.csproj",
+            string project = File.ReadAllText(Path.Combine(root, "RunicStorage.csproj"));
+            string manifest = File.ReadAllText(Path.Combine(root, "manifest.json"));
+            string plugin = File.ReadAllText(Path.Combine(root, "Plugin.cs"));
+            Reject(project, "ProjectReference", "RunicPersistence.csproj",
                 "RunicTransactions.csproj", "RunicInventory.csproj");
             Reject(manifest, "RunicCore", "RunicPersistence", "RunicTransactions", "RunicInventory");
-            Reject(plugin, "RunicRegistry", "RunicCoreApi");
+            Reject(plugin, "BepInDependency", "RunicRegistry", "RunicCoreApi");
         }
 
         private static void RuntimeHasNoDurableOrGlobalMutationLayer()
@@ -709,15 +627,15 @@ namespace RunicStorage.Tests
         private static void MutationsRequireNativeOwnership()
         {
             string root = Root();
-            string authority = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string authority = File.ReadAllText(Path.Combine(
                 root, "Runtime", "StorageContainerAuthority.cs"));
-            string service = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(
+            string service = File.ReadAllText(Path.Combine(
                 root, "Runtime", "ValheimContainerService.cs"));
-            True(authority.Contains("RunicAutomation.ContainerAuthority.TryAcquire", StringComparison.Ordinal));
+            True(authority.Contains("view.ClaimOwnership()", StringComparison.Ordinal));
             True(authority.Contains("zdo.GetInt(ZDOVars.s_inUse, 0)", StringComparison.Ordinal));
             True(service.Contains("TryClaimWritableInventory", StringComparison.Ordinal));
             True(service.Contains("StorageMutationLease", StringComparison.Ordinal));
-            string actions = Runic.Tests.LocalizedSource.ReadAllText(Path.Combine(root, "Runtime", "StorageActions.cs"));
+            string actions = File.ReadAllText(Path.Combine(root, "Runtime", "StorageActions.cs"));
             True(actions.Contains("if ((int)item.m_privacy == 0)", StringComparison.Ordinal),
                 "Personal chests must remain excluded.");
             True(actions.Contains("discovery.UnavailableContainers", StringComparison.Ordinal),

@@ -128,12 +128,12 @@ internal bookkeeping and should normally be left unchanged.
 
 The overlay hides while modal panels block gameplay input (including RunicSigns and RunicStorage), and returns when they close.
 
-## Language files
+## Support Chazman's Mods
 
-This version follows Valheim's selected language using files in `Translations/RunicAwareness` beside the DLL. Missing translations fall back to English. Copy `English.json` to the selected language name and translate its values. See `TRANSLATING.md`. No additional translation plugin is required.
+If you enjoy my Valheim mods and want to support continued development, testing, multiplayer compatibility, and new projects, I would appreciate it.
 
-## Support My Work
+Support is completely optional. Playing the mods, reporting bugs, sharing feedback, and recommending them to other players helps just as much.
 
-Enjoying the mods? You can support my work and future creations. Thank you for playing!
+Thanks for supporting Chazman's Mods and the continued development of RunicSuite, ArcaneDecor, and other projects!
 
 [Support My Work](https://buymeacoffee.com/the_artful_engineer)

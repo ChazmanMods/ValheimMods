@@ -18,18 +18,10 @@ namespace RunicSentinel.Tests
     {
         private static readonly RSA SigningKey = CreateSigningKey();
 
-        private static int Main(string[] args)
+        private static int Main()
         {
-            if (args.Length == 1 && args[0] == "--world-panel") return WorldPanelChecks();
-            if (args.Length == 1 && args[0] == "--building-limits") return BuildingLimitsTests.Run();
             var tests = new (string Name, Action Run)[]
             {
-                ("player transport handles vectors, unicode, roles and nested reports", PlayerJsonRoundTrip),
-                ("operator reports explain findings and deduplicate inventory", ReadableOperatorReports),
-                ("report download preserves bytes and rejects traversal and invalid offsets", ReportDownloadBounds),
-                ("native command routing and player query bounds", IntegratedCommandBounds),
-                ("named mod reassignment is exclusive and retains version/hash constraints", NamedModAssignment),
-                ("dashboard document preserves named metadata and player observations", DashboardDocument),
                 ("command payload rejects malformed compound and oversized requests", CommandPayloadBounds),
                 ("commands require fresh authorization and execute at most once on the same connection", CommandDispatchRequiresFreshAuthorization),
                 ("Steam ticket authentication requires native acceptance and asynchronous validation", SentinelAuthenticationTests.SteamSessionTests.ValidTicket),
@@ -643,7 +635,7 @@ namespace RunicSentinel.Tests
             Contains(control, "MaximumReplayEntries = 256");
             Contains(control, "RequestLifetimeTicks");
             Contains(control, "Fixed(cached.RequestDigest, digest)");
-            string panel = ReadLocalizedPanel();
+            string panel = Read("RunicSentinel", "Runtime", "SentinelAdminPanel.cs");
             Contains(panel, "KeyCode.F3");
             Contains(panel, "SentinelAdminPanel.IsOpen");
             Contains(panel, "__result = false");
@@ -657,7 +649,7 @@ namespace RunicSentinel.Tests
             Contains(panel, "RunicSentinelValheimSkin");
             Contains(panel, "CreateWoodTexture");
             Contains(panel, "CreateInsetTexture");
-            Contains(panel, "Runic Sentinel");
+            Contains(panel, "RUNIC SENTINEL FORGE");
             Contains(panel, "GUIContent.none");
             Contains(panel,
                 "Every operation is independently re-authorized by the server.");
@@ -740,7 +732,7 @@ namespace RunicSentinel.Tests
             Contains(managed, "if (!CanInitialize)");
             Contains(managed, "return Bootstrap(authority, subject)");
             Contains(managed, "UnknownMods = \"Unmanaged\"");
-            Contains(ReadLocalizedPanel(), "Set Up Sentinel");
+            Contains(Read("RunicSentinel", "Runtime", "SentinelAdminPanel.cs"), "Set Up Sentinel");
         }
 
         private static void ManagedRsaProviderIsExact()
@@ -859,7 +851,7 @@ namespace RunicSentinel.Tests
                 "_runtime.Start(Paths.ConfigPath)", StringComparison.Ordinal);
             True(unityStart >= 0 && initialSnapshot > unityStart);
             string configurationSource = Read("RunicSentinel", "Configuration.cs");
-            Contains(configurationSource + Read("RunicSentinel", "Translations", "RunicSentinel", "English.json"), "Sampled at startup; changing it requires a restart");
+            Contains(configurationSource, "Sampled at startup; changing it requires a restart");
             False(configurationSource.Contains(
                 "RemoteAdmissionPolicy.SettingChanged += Notify", StringComparison.Ordinal));
             Contains(Read("RunicSentinel", "Runtime", "SentinelManagedPolicyService.cs"),
@@ -870,12 +862,13 @@ namespace RunicSentinel.Tests
             Contains(readme, "not unforgeable proof");
             using JsonDocument manifest = JsonDocument.Parse(Read("RunicSentinel", "manifest.json"));
             Equal("RunicSentinel", manifest.RootElement.GetProperty("name").GetString());
-            Equal("1.6.0", manifest.RootElement.GetProperty("version_number").GetString());
+            Equal("1.4.2", manifest.RootElement.GetProperty("version_number").GetString());
             Sequence(
                 new[]
                 {
                     "denikson-BepInExPack_Valheim-5.4.2350"
                     ,"Chazman-RunicSafety-1.0.2"
+                    ,"JereKuusela-Server_devcommands-1.113.0"
                 },
                 manifest.RootElement.GetProperty("dependencies").EnumerateArray()
                     .Select(value => value.GetString()).ToArray());
@@ -904,12 +897,6 @@ namespace RunicSentinel.Tests
                 True(File.Exists(path), "Missing installed Valheim 1.0 assembly: " + path);
                 using AssemblyDefinition game = AssemblyDefinition.ReadAssembly(path);
                 TypeDefinition znet = game.MainModule.Types.Single(type => type.FullName == "ZNet");
-                True(znet.Fields.Single(f=>f.Name=="m_ServerName").IsStatic);
-                Method(znet,"InternalKick","ZNetPeer");
-                Equal("SyncedList",znet.Fields.Single(f=>f.Name=="m_adminList").FieldType.FullName);
-                Equal("SyncedList",znet.Fields.Single(f=>f.Name=="m_bannedList").FieldType.FullName);
-                var synced=game.MainModule.GetType("SyncedList");
-                if(synced!=null)Equal("FileHelpers/FileLocation",synced.Fields.Single(f=>f.Name=="m_fileLocation").FieldType.FullName);
                 Equal("System.Void", Method(
                     znet, "RPC_ServerHandshake", "ZRpc", "System.String").ReturnType.FullName);
                 Equal("System.Void", Method(znet, "ServerLoadWorld").ReturnType.FullName);

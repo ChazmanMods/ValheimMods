@@ -58,6 +58,8 @@ namespace RunicPortals.Integration
 
         private static readonly FieldInfo LargeZoomField =
             AccessTools.Field(typeof(Minimap), "m_largeZoom");
+        private static readonly FieldInfo MaximumZoomField =
+            AccessTools.Field(typeof(Minimap), "m_maxZoom");
         private static readonly FieldInfo MapOffsetField =
             AccessTools.Field(typeof(Minimap), "m_mapOffset");
         private static readonly FieldInfo VisibleIconTypesField =
@@ -88,7 +90,7 @@ namespace RunicPortals.Integration
             if (_mapPicker != null) return true;
             if (!ValheimContracts.HasLocalPlayerAuthority)
             {
-                Message(player, global::Runic.Localization.RunicText.Get("text_2f93a24cb65d"));
+                Message(player, "Portal picker requires native ownership of the local player.");
                 return true;
             }
             WardContext sourceWard = ValheimContracts.ResolveWard(
@@ -96,7 +98,7 @@ namespace RunicPortals.Integration
                 player.GetPlayerID());
             if (!ValheimContracts.WardAllows(sourceWard))
             {
-                Message(player, global::Runic.Localization.RunicText.Get("text_8e0fb756f550"));
+                Message(player, "Portal picker denied: ward access was denied at this portal.");
                 RejectRoute(portal, RouteStopCode.AuthorityUnavailable);
                 return true;
             }
@@ -112,7 +114,7 @@ namespace RunicPortals.Integration
                 !_permissions.Allows(source, PortalPermissionAdapter.Identity(player.GetPlayerID()), PortalAccessAction.ViewDiscover) ||
                 !_permissions.Allows(source, PortalPermissionAdapter.Identity(player.GetPlayerID()), PortalAccessAction.Depart))
             {
-                Message(player, global::Runic.Localization.RunicText.Get("text_75e68bce57ee"));
+                Message(player, "This portal is not configured for departures.");
                 RejectRoute(portal, RouteStopCode.DepartureDenied);
                 return true;
             }
@@ -135,7 +137,7 @@ namespace RunicPortals.Integration
             Rigidbody body = player.GetComponent<Rigidbody>();
             if (map == null || body == null)
             {
-                Message(player, global::Runic.Localization.RunicText.Get("text_9f4761c479e8"));
+                Message(player, "Portal map picker is unavailable because the map or player body is not ready.");
                 return false;
             }
             var session = new PickerSession
@@ -166,7 +168,7 @@ namespace RunicPortals.Integration
             }
             catch (Exception exception)
             {
-                CancelMapPicker(global::Runic.Localization.RunicText.Get("text_ecd03d8e0d3e") + exception.Message, true);
+                CancelMapPicker("Portal map picker could not open: " + exception.Message, true);
                 return false;
             }
         }
@@ -187,7 +189,7 @@ namespace RunicPortals.Integration
                 !_graph.TryGetEndpoint(source.PortalId, out PortalEndpoint currentSource) ||
                 !SameRouteState(source, currentSource))
             {
-                failure = global::Runic.Localization.RunicText.Get("text_6330e83dbcb7");
+                failure = "Portal destinations are unavailable because the network changed.";
                 return false;
             }
             string traveler = PortalPermissionAdapter.Identity(player.GetPlayerID());
@@ -235,7 +237,7 @@ namespace RunicPortals.Integration
                     PortalId = destination.PortalId,
                     DisplayName = destination.DisplayName,
                     Label = destination.DisplayName + duplicate + " - " + scope + " - " + direction +
-                            (plan.IsOneWay ? global::Runic.Localization.RunicText.Get("text_c4f175a5609f") : string.Empty),
+                            (plan.IsOneWay ? " - ONE WAY" : string.Empty),
                     Revision = destination.Revision,
                     Position = zdo.GetPosition(),
                     OneWay = plan.IsOneWay
@@ -253,7 +255,7 @@ namespace RunicPortals.Integration
             if (session.Candidates.Count == 0)
             {
                 CancelMapPicker(
-                    global::Runic.Localization.RunicText.Get("text_5449d5e12c2e") +
+                    "No authorized online arrival portals are available publicly or in network '" +
                     session.NetworkId + "'.", true);
                 return;
             }
@@ -268,19 +270,19 @@ namespace RunicPortals.Integration
                     false);
                 if (candidate.Pin == null)
                 {
-                    CancelMapPicker(global::Runic.Localization.RunicText.Get("text_96b2b222ad70"), true);
+                    CancelMapPicker("Portal destination markers could not be created.", true);
                     return;
                 }
                 PortalMapMarkerSprite.Apply(candidate.Pin);
                 candidate.Pin.m_doubleSize = true;
                 candidate.Pin.m_animate = true;
             }
-            // The directory can finish after the player pans or zooms. Add pins without changing that view.
+            ShowAllPickerPins(session);
             Message(session.Player,
-                session.Candidates.Count + global::Runic.Localization.RunicText.Get("text_3f57fc99c65e") +
+                session.Candidates.Count + " destination" +
                 (session.Candidates.Count == 1 ? string.Empty : "s") +
-                global::Runic.Localization.RunicText.Get("text_ad4abfd7ce03") +
-                (truncated ? global::Runic.Localization.RunicText.Get("text_a899fb11b1be") : string.Empty));
+                " available. Click a marker to travel." +
+                (truncated ? " The directory limit was reached." : string.Empty));
         }
 
         internal bool TryHandleMapPickerClick(Vector3 screenPoint)
@@ -473,6 +475,24 @@ namespace RunicPortals.Integration
             }
         }
 
+        private static void ShowAllPickerPins(PickerSession session)
+        {
+            Vector3 minimum = session.Source.transform.position;
+            Vector3 maximum = minimum;
+            foreach (PickerCandidate candidate in session.Candidates)
+            {
+                minimum = Vector3.Min(minimum, candidate.Position);
+                maximum = Vector3.Max(maximum, candidate.Position);
+            }
+            try
+            {
+                if (LargeZoomField != null && MaximumZoomField != null)
+                    LargeZoomField.SetValue(session.Map, MaximumZoomField.GetValue(session.Map));
+            }
+            catch (Exception) { }
+            session.Map.ShowPointOnMap((minimum + maximum) * 0.5f);
+        }
+
         internal void DrawMapPickerOverlay()
         {
             PickerSession session = _mapPicker;
@@ -498,9 +518,9 @@ namespace RunicPortals.Integration
             Rect box = PickerOverlayBounds();
             GUI.Box(box, GUIContent.none, _pickerBoxStyle);
             GUI.Label(new Rect(box.x + 10f, box.y + 6f, box.width - 20f, 26f),
-                global::Runic.Localization.RunicText.Get("text_90dc8cdfaad1"), _pickerTitleStyle);
+                "All accessible portal destinations", _pickerTitleStyle);
             GUI.Label(new Rect(box.x + 10f, box.y + 34f, box.width - 20f, 34f),
-                global::Runic.Localization.RunicText.Get("text_afd57636b9fb"),
+                "Protected while choosing. Click to travel; ONE WAY has no Runic return. Esc cancels.",
                 _pickerBodyStyle);
         }
 
@@ -517,8 +537,8 @@ namespace RunicPortals.Integration
 
         internal void FailMapPickerUi(Exception exception)
         {
-            Diagnostics.Error(exception, global::Runic.Localization.RunicText.Get("text_6e380ff1faec"));
-            CancelMapPicker(global::Runic.Localization.RunicText.Get("text_38e2f2a667db"), true);
+            Diagnostics.Error(exception, "Portal map picker UI failed closed.");
+            CancelMapPicker("Portal map picker closed after a display error.", true);
         }
 
         private void ShutdownMapPicker()

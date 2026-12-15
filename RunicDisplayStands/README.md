@@ -1,4 +1,4 @@
-# Runic Display Stands 1.3.9
+# Runic Display Stands 1.3.8
 
 Display stands make equipment look at home in your base, but the moment you want to use that equipment you are back to opening chests and moving every piece by hand.
 
@@ -111,12 +111,12 @@ package dependencies.
 Version 1.3.8 targets Valheim 1.0.12 and retains the audited 1.0.7 API contracts. Game updates that change
 `ItemStand`, `ArmorStand`, `Container`, or `Switch` internals may require a rebuild.
 
-## Language files
+## Support Chazman's Mods
 
-This version follows Valheim's selected language using files in `Translations/RunicDisplayStands` beside the DLL. Missing translations fall back to English. Copy `English.json` to the selected language name and translate its values. See `TRANSLATING.md`. No additional translation plugin is required.
+If you enjoy my Valheim mods and want to support continued development, testing, multiplayer compatibility, and new projects, I would appreciate it.
 
-## Support My Work
+Support is completely optional. Playing the mods, reporting bugs, sharing feedback, and recommending them to other players helps just as much.
 
-Enjoying the mods? You can support my work and future creations. Thank you for playing!
+Thanks for supporting Chazman's Mods and the continued development of RunicSuite, ArcaneDecor, and other projects!
 
 [Support My Work](https://buymeacoffee.com/the_artful_engineer)

@@ -126,3 +126,4 @@ internal static class ModalShortcutKeyPatch
         if (key != KeyCode.Escape && (key < KeyCode.Mouse0 || key > KeyCode.Mouse6) && ModalGameplayInput.Blocked) __result = false;
     }
 }
+

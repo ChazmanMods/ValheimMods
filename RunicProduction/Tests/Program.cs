@@ -8,24 +8,9 @@ namespace RunicProduction.Tests
         private static int _passed;
         private static int _expected;
 
-        private static string _filter = "";
-        private static void Main(string[] args)
+        private static void Main()
         {
-            Run("blocked stations back off and removed stations lose schedule state", () =>
-            {
-                var schedule = new RunicProduction.Core.StationSchedule();
-                if (!schedule.IsDue(1, 0)) throw new Exception("new station not due");
-                schedule.Observe(1, 0, false, 2);
-                if (schedule.IsDue(1, 3) || !schedule.IsDue(1, 4)) throw new Exception("backoff failed");
-                schedule.Observe(1, 4, true, 2);
-                if (!schedule.IsDue(1, 6)) throw new Exception("success did not reset backoff");
-                schedule.Remove(1);
-                if (!schedule.IsDue(1, 0)) throw new Exception("removed station retained state");
-            });
-            _filter = args.Length == 0 ? "" : args[0];
             RunAll(NativeCheatChecksTests.Cases());
-            RunAll(FermenterConversionTests.Cases());
-            RunAll(SharedAuthorityContractTests.Cases());
             RunAll(ProductionLinkPressTests.Cases());
             RunAll(ProductionSetupOwnershipTests.Cases());
             RunAll(StandaloneProductionTests.Cases());
@@ -39,8 +24,7 @@ namespace RunicProduction.Tests
             IReadOnlyList<KeyValuePair<string, Action>> tests)
         {
             foreach (KeyValuePair<string, Action> test in tests)
-                if (_filter.Length == 0 || test.Key.Contains(_filter, StringComparison.OrdinalIgnoreCase))
-                    Run(test.Key, test.Value);
+                Run(test.Key, test.Value);
         }
 
         private static void Run(string name, Action test)

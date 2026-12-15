@@ -34,8 +34,7 @@ namespace UnityEngine
         }
         public T AddComponent<T>() where T : Component => (T)Add(typeof(T));
         public T GetComponent<T>() => Components.TryGetValue(typeof(T), out var c) ? (T)(object)c : default;
-        public bool activeSelf = true;
-        public void SetActive(bool active) { activeSelf = active; }
+        public void SetActive(bool active) { }
     }
     public class Transform : Component
     {
@@ -78,18 +77,11 @@ namespace UnityEngine
         public static Vector2 Scale(Vector2 a,Vector2 b) => new(a.x*b.x,a.y*b.y);
         public static Vector2 operator +(Vector2 a,Vector2 b) => new(a.x+b.x,a.y+b.y);
     }
-    public struct Color { public float r,g,b,a; public Color(float r,float g,float b,float a){this.r=r;this.g=g;this.b=b;this.a=a;} public static Color white => new(1,1,1,1); public static Color black => new(0,0,0,1); }
-    public class Material : Object {
-        public HashSet<string> Keywords = new();
-        public Dictionary<string,float> Floats = new();
-        public Dictionary<string,Color> Colors = new();
-        public Material(Material other){ if(other!=null) { Keywords=new(other.Keywords); Floats=new(other.Floats); Colors=new(other.Colors); } } public bool HasProperty(string s)=>true;
-        public void EnableKeyword(string s){Keywords.Add(s);} public void SetFloat(string s,float v){Floats[s]=v;} public void SetColor(string s,Color v){Colors[s]=v;}
-    }
+    public struct Color { public static Color white => new(); public static Color black => new(); }
     public static class ColorUtility { public static bool TryParseHtmlString(string s,out Color c) { c=new(); return true; } }
     public static class Mathf { public static float Clamp(float x,float a,float b)=>Math.Clamp(x,a,b); public static float Min(float a,float b)=>Math.Min(a,b); public static float Max(float a,float b)=>Math.Max(a,b); }
     public static class Time { public static float unscaledTime; public static int frameCount; }
-    public enum KeyCode { LeftBracket, RightBracket, F8 }
+    public enum KeyCode { LeftBracket, RightBracket }
     public class CanvasRenderer : Component { }
 }
 namespace UnityEngine.UI
@@ -99,32 +91,12 @@ namespace UnityEngine.UI
 }
 namespace TMPro
 {
-    public class TMP_SpriteAsset { }
-    public interface ITextPreprocessor { string PreprocessText(string text); }
-    public enum TextWrappingModes { Normal, NoWrap }
-    public struct TMP_CharacterInfo { public bool isVisible; public int materialReferenceIndex, vertexIndex; }
-    public struct TMP_MeshInfo { public UnityEngine.Vector3[] vertices; }
-    public class TMP_TextInfo { public int characterCount; public TMP_CharacterInfo[] characterInfo; public TMP_MeshInfo[] meshInfo; }
-    public enum TextOverflowModes { Overflow, Ellipsis }
     [Flags] public enum FontStyles { Normal=0, Bold=1, Italic=2 }
     public enum TextAlignmentOptions { Left, Center, Right }
     public class TextMeshProUGUI : UnityEngine.Component
     {
-        public TMP_SpriteAsset spriteAsset;
-        public bool tintAllSprites;
-        public event Action<TMP_TextInfo> OnPreRenderText;
-        public void Generate(TMP_TextInfo info) => OnPreRenderText?.Invoke(info);
-        public int GeometryHandlers => OnPreRenderText?.GetInvocationList().Length ?? 0;
-        public TextWrappingModes textWrappingMode = TextWrappingModes.Normal;
-        public void UpdateMeshPadding(){}
-        public ITextPreprocessor textPreprocessor;
-        public UnityEngine.Material fontSharedMaterial;
-        public bool isOrthographic=true;
-        public bool havePropertiesChanged;
-        public TextOverflowModes overflowMode;
-        public void SetAllDirty(){}
         public float fontSize=20,fontSizeMin=8,fontSizeMax=20;
-        public bool enableAutoSizing,overrideColorTags,richText=true;
+        public bool enableAutoSizing,richText=true;
         public UnityEngine.Color color; public FontStyles fontStyle; public TextAlignmentOptions alignment;
         public string text="Original";
         public UnityEngine.RectTransform rectTransform => (UnityEngine.RectTransform)transform;
@@ -179,8 +151,7 @@ public class Sign : UnityEngine.Component, TextReceiver
     public void SetText(string text)
     {
         if (RejectWrite) return;
-        Writes++; GetComponent<ZNetView>().GetZDO().SetOwner(ZNet.Session);
-        GetComponent<ZNetView>().GetZDO().Set(ZDOVars.s_text,text);
+        Writes++; GetComponent<ZNetView>().GetZDO().Set(ZDOVars.s_text,text);
         // A denied/filtered display must never be overwritten by the mod renderer.
     }
 }
@@ -250,25 +221,6 @@ namespace RunicSigns
 namespace RunicSigns.Runtime
 {
     internal static class SignAccess
-    { public static bool Viewable=true; public static bool CanView(Sign s)=>Viewable; public static bool Eligible(Sign s)=>true; public static bool Local(Sign s)=>Network.LocalAccess; public static bool Sender(Sign s,long p)=>Network.SenderAccess; }
-    internal static class SignEditor {
-        public static bool BlockGameplay; public static int OpenPlacementCalls;
-        public static UnityEngine.GameObject PlacementTarget;
-        public static void Open(Sign s){}
-        public static void OpenPlacement(Sign s){OpenPlacementCalls++;PlacementTarget=s.gameObject;BlockGameplay=true;}
-        public static bool IsPlacementTarget(UnityEngine.GameObject ghost)=>BlockGameplay && ghost==PlacementTarget;
-    }
-}
-
-namespace Runic.Shared { internal static class EmojiRenderer { internal static void Attach(TMPro.TextMeshProUGUI text) { } } }
-namespace Runic.Localization {
-    internal static class RunicText {
-        private static readonly Dictionary<string,string> English = Read();
-        private static Dictionary<string,string> Read() {
-            using var stream = typeof(RunicText).Assembly.GetManifestResourceStream("Test.English.json");
-            return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,string>>(stream);
-        }
-        internal static string Get(string key) => English.TryGetValue(key,out var value) ? value : key;
-        internal static string Format(string key, params object[] values) => string.Format(Get(key),values);
-    }
+    { public static bool Eligible(Sign s)=>true; public static bool Local(Sign s)=>Network.LocalAccess; public static bool Sender(Sign s,long p)=>Network.SenderAccess; }
+    internal static class SignEditor { public static bool BlockGameplay; public static void Open(Sign s){} }
 }

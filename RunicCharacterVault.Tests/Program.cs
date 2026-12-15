@@ -269,11 +269,11 @@ namespace RunicCharacterVault.Tests
         private static void PluginMetadata()
         {
             Assembly assembly = typeof(CharacterVaultPlugin).Assembly;
-            Equal(new System.Version(1, 0, 3, 0), assembly.GetName().Version);
+            Equal(new System.Version(1, 0, 2, 0), assembly.GetName().Version);
             BepInPlugin attribute = typeof(CharacterVaultPlugin)
                 .GetCustomAttribute<BepInPlugin>();
             Equal("chazman.RunicCharacterVault", attribute.GUID);
-            Equal("1.0.3", attribute.Version.ToString());
+            Equal("1.0.2", attribute.Version.ToString());
         }
 
         private static void SaveStatusUsesLiveFontTemplate()
@@ -352,7 +352,7 @@ namespace RunicCharacterVault.Tests
             string manifestPath = Path.Combine(root, "manifest.json");
             using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
             Equal("RunicCharacterVault", manifest.RootElement.GetProperty("name").GetString());
-            Equal("1.0.3", manifest.RootElement.GetProperty("version_number").GetString());
+            Equal("1.0.2", manifest.RootElement.GetProperty("version_number").GetString());
             string[] dependencies = manifest.RootElement.GetProperty("dependencies")
                 .EnumerateArray().Select(item => item.GetString()).ToArray();
             SequenceEqual(new[] { "denikson-BepInExPack_Valheim-5.4.2350" }, dependencies);

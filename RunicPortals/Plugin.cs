@@ -13,7 +13,7 @@ namespace RunicPortals
     {
         public const string Guid = "chazman.RunicPortals";
         public const string Name = "Runic Portals";
-        public const string Version = "1.2.10";
+        public const string Version = "1.2.9";
 
         private Harmony _harmony;
         private CorrelatedDiagnosticBuffer _diagnostics;
@@ -29,11 +29,11 @@ namespace RunicPortals
             if (!RuntimeReady) return;
             RuntimeReady = false;
             Diagnostics.Error(exception,
-                global::Runic.Localization.RunicText.Get("text_11ba77847647") + context + global::Runic.Localization.RunicText.Get("text_f6268d75e29f"));
+                "Runic Portals " + context + " hook faulted and was disabled for this session.");
             try { CurrentRuntime?.Shutdown(); }
             catch (Exception cleanup)
             {
-                Diagnostics.Error(cleanup, global::Runic.Localization.RunicText.Get("text_3b6ad9d7470b"));
+                Diagnostics.Error(cleanup, "Portal runtime fault cleanup failed.");
             }
         }
 

@@ -34,8 +34,6 @@ namespace RunicCrafting.Integration
 
         internal static void Shutdown()
         {
-            AuthorityCraftExecution.CancelAnimation(InventoryGui.instance);
-            PostCraftRefreshRuntime.Reset();
             _pendingCraft = null;
             _insidePlacementUpdate = false;
             CleanupActive(success: false);
@@ -123,7 +121,7 @@ namespace RunicCrafting.Integration
             if (Configuration.Enabled.Value && IsInitialized && ValheimReflection.CanMutateLocalPlayer(player) &&
                 station != null && !CanUseStation(station, player, out string stationReason))
             {
-                player.Message(MessageHud.MessageType.Center, global::Runic.Localization.RunicText.Get("text_e69081d93656") + stationReason);
+                player.Message(MessageHud.MessageType.Center, "Station use denied: " + stationReason);
                 CraftingDiagnostics.TraceAction("craft-cancelled", "station-use-denied:" + stationReason);
                 return false;
             }
@@ -168,7 +166,7 @@ namespace RunicCrafting.Integration
             {
                 if (_pendingCraft != null || _activeOperation != null)
                 {
-                    player.Message(MessageHud.MessageType.Center, global::Runic.Localization.RunicText.Get("text_217b3c6bff2a"));
+                    player.Message(MessageHud.MessageType.Center, "Nearby crafting cancelled: another material operation is active");
                     CraftingDiagnostics.TraceAction("craft-cancelled", "another-material-operation-is-active");
                     return false;
                 }
@@ -219,7 +217,7 @@ namespace RunicCrafting.Integration
                     null,
                     out string reason))
             {
-                player.Message(MessageHud.MessageType.Center, global::Runic.Localization.RunicText.Get("text_9fc734120350") + CraftingRuntime.FailureMessage(reason));
+                player.Message(MessageHud.MessageType.Center, "Nearby crafting cancelled: " + reason);
                 CraftingDiagnostics.TraceAction("craft-cancelled", reason);
                 return false;
             }
@@ -265,7 +263,7 @@ namespace RunicCrafting.Integration
 
             pending.Player.Message(
                 MessageHud.MessageType.Center,
-                global::Runic.Localization.RunicText.Get("text_9fc734120350") + CraftingRuntime.FailureMessage(reason));
+                "Nearby crafting cancelled: " + reason);
             CraftingDiagnostics.TraceAction("craft-cancelled", reason);
             return false;
         }
@@ -288,16 +286,12 @@ namespace RunicCrafting.Integration
 
         internal static void FinishCraft(Exception exception)
         {
-            Player affectedPlayer = _activeOperation?.Player;
             _pendingCraft = null;
             if (exception != null)
                 CraftingDiagnostics.TraceAction("craft-finished", "exception:" + exception.GetType().Name);
             CleanupActive(
                 _activeOperation != null &&
                 (_activeOperation.VanillaConsumeReached || _activeOperation.OutputCreated));
-            PreviewRefreshRuntime.Invalidate();
-            UiPreviewCache.Invalidate();
-            if (affectedPlayer != null) PostCraftRefreshRuntime.Schedule(affectedPlayer);
         }
 
         internal static void BeginPlacementScope() => _insidePlacementUpdate = true;
@@ -678,7 +672,7 @@ namespace RunicCrafting.Integration
                 one,
                 queryPurpose,
                 stationlessAccessAuthorized,
-                out string queryReason, allowRefreshCache: true);
+                out string queryReason, allowRefreshCache: !PreviewRefreshRuntime.InAction);
             if (IsBlockingQueryReason(queryReason))
             {
                 state = QueryFailureState(queryReason);
@@ -721,7 +715,6 @@ namespace RunicCrafting.Integration
             out string reason)
         {
             reason = "insufficient-materials";
-            long started = Configuration.DetailedLogging.Value ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             if (_activeOperation != null)
             {
                 reason = "another-material-operation-is-active";
@@ -753,7 +746,7 @@ namespace RunicCrafting.Integration
                 if (queryReason.StartsWith("station-use:", StringComparison.Ordinal) ||
                     queryReason.StartsWith("local-materials:", StringComparison.Ordinal))
                     reason = queryReason;
-                else reason = MaterialFailureReason.Classify(planReason, _containerQuery.UnavailableResources);
+                else reason = planReason;
                 CraftingDiagnostics.TraceAction(purpose, reason);
                 return false;
             }
@@ -781,13 +774,9 @@ namespace RunicCrafting.Integration
                 piece,
                 lease);
             if (Configuration.DetailedLogging.Value)
-                _log?.LogInfo($"Native materials: purpose={purpose}; sources={lease.Plan.Lines.Count}; path=native-immediate; elapsedMs={(System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000d / System.Diagnostics.Stopwatch.Frequency:F2}.");
+                _log?.LogInfo($"Reserved exact {purpose} plan with {lease.Plan.Lines.Count} source lines ({queryReason}).");
             return true;
         }
-
-        internal static string FailureMessage(string reason) => reason != null && reason.StartsWith("storage-not-ready:", StringComparison.Ordinal)
-            ? global::Runic.Localization.RunicText.Get("storage_not_ready") + " (" + reason.Substring("storage-not-ready:".Length) + ")"
-            : reason;
 
         private static bool CheckUiAvailability(
             Player player, CraftingStation station, Vector3 origin, float range,
@@ -804,7 +793,7 @@ namespace RunicCrafting.Integration
             long epoch = UiPreviewCache.Epoch;
             bool available = CheckAvailability(player, station, origin, range, requirements,
                 purpose, stationlessAccessAuthorized, out _, out reason,
-                allowRefreshCache: true);
+                allowRefreshCache: !PreviewRefreshRuntime.InAction);
             if (memoize) UiPreviewCache.Store(key, available, reason, epoch);
             return available;
         }
@@ -1004,25 +993,25 @@ namespace RunicCrafting.Integration
         private static string ExplainNearbyState(NearbyCraftingFeatureState state)
         {
             string reason = state.ReasonCode;
-            if (reason == "mod-disabled") return global::Runic.Localization.RunicText.Get("text_56dae8c47d4d");
+            if (reason == "mod-disabled") return "Runic Crafting: gameplay disabled in configuration";
             if (reason == "craft-from-containers-disabled")
-                return global::Runic.Localization.RunicText.Get("text_e32a0256aa84");
-            if (reason == "runtime-unavailable") return global::Runic.Localization.RunicText.Get("text_20b364ce36df");
+                return "Runic Crafting: nearby materials OFF (CraftFromContainers=false)";
+            if (reason == "runtime-unavailable") return "Runic Crafting: nearby materials unavailable; check the BepInEx log";
             if (reason == "local-player-owner-required")
-                return global::Runic.Localization.RunicText.Get("text_b575adaa2bc8");
+                return "Runic Crafting: nearby materials require the local player owner";
             if (reason == "special-one-ingredient-recipe")
-                return global::Runic.Localization.RunicText.Get("text_3f02dba22db6");
+                return "Runic Crafting: this special recipe uses vanilla carried materials";
             if (reason == "no-cost-mode")
-                return global::Runic.Localization.RunicText.Get("text_9bcb24eced73");
+                return "Runic Crafting: no-cost mode is active; nearby containers are intentionally unused";
             if (reason == "crafting-station-required")
-                return global::Runic.Localization.RunicText.Get("text_4b2b02ab6163");
+                return "Runic Crafting: an active crafting station is required for nearby materials";
             if (reason.StartsWith("station-use-denied:", StringComparison.Ordinal))
-                return global::Runic.Localization.RunicText.Get("text_9f85ec6d46de") +
+                return "Runic Crafting: nearby materials OFF because station use is denied (" +
                        reason.Substring("station-use-denied:".Length) + ")";
             if (reason.StartsWith("local-material-use-denied:", StringComparison.Ordinal))
-                return global::Runic.Localization.RunicText.Get("text_a42134218e29") +
+                return "Runic Crafting: nearby materials OFF by this station's Local Material Use policy (" +
                        reason.Substring("local-material-use-denied:".Length) + ")";
-            return global::Runic.Localization.RunicText.Get("text_98fe18eacc20") + reason + ")";
+            return "Runic Crafting: nearby materials unavailable (" + reason + ")";
         }
 
         private static bool TryBuildRequirements(
@@ -1131,16 +1120,12 @@ namespace RunicCrafting.Integration
                     CraftingDiagnostics.TraceAction("material-lease", "committed");
                 }
                 else if (!active.Lease.Rollback())
-                {
-                    if (AuthorityCraftExecution.Active) throw new InvalidOperationException("Reserved material rollback failed");
                     _log?.LogError("Runic Crafting rollback could not restore every removed stack. Stop and inspect inventories before continuing.");
-                }
                 else CraftingDiagnostics.TraceAction("material-lease", "rolled-back");
             }
             catch (Exception exception)
             {
                 _log?.LogError("Runic Crafting could not close its material lease safely: " + exception);
-                if (AuthorityCraftExecution.Active) throw;
             }
         }
 

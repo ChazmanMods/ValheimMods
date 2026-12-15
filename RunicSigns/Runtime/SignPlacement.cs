@@ -9,27 +9,20 @@ namespace RunicSigns.Runtime;
 internal static class SignPlacement
 {
     private static ConfigEntry<float> _scale;
-    private static ConfigEntry<KeyboardShortcut> _larger, _smaller, _edit;
-    private static SignSettings _draft = new() { OffsetUnit = 1 };
-    internal static string Caption { get; private set; }
-    internal static bool HasCaption => Caption != null;
-    internal static SignSettings CurrentSettings { get { var s = _draft.Clone(); s.Scale = CurrentScale; return s; } }
-    internal static void UseDraft(SignSettings settings, string caption) { _draft = settings.Clone(); _scale.Value = settings.Scale; Caption = caption; }
+    private static ConfigEntry<KeyboardShortcut> _larger, _smaller;
     private static readonly Func<Player, bool> TakeInput = AccessTools.MethodDelegate<Func<Player, bool>>(
         AccessTools.Method(typeof(Player), "TakeInput"));
     private static int _inputFrame = -1;
 
     internal static void Bind(ConfigFile config)
     {
-        _draft = new SignSettings { OffsetUnit = 1 }; Caption = null;
-        _edit = config.Bind("Placement", "EditLabel", new KeyboardShortcut(KeyCode.F8), global::Runic.Localization.RunicText.Get("text_e5b77760801e"));
         _scale = config.Bind("Placement", "SignScale", 1f,
-            new ConfigDescription(global::Runic.Localization.RunicText.Get("text_5a4c2c8da1a5"),
+            new ConfigDescription("Size of the sign in the hammer preview and when placed. Existing signs are unchanged.",
                 new AcceptableValueRange<float>(.25f, 4f)));
         _larger = config.Bind("Placement", "IncreaseSize", new KeyboardShortcut(KeyCode.RightBracket),
-            global::Runic.Localization.RunicText.Get("text_b2d33be175cf"));
+            "Enlarge the sign hammer preview by 0.25. Only active while placing a sign.");
         _smaller = config.Bind("Placement", "DecreaseSize", new KeyboardShortcut(KeyCode.LeftBracket),
-            global::Runic.Localization.RunicText.Get("text_7c429c089d54"));
+            "Shrink the sign hammer preview by 0.25. Only active while placing a sign.");
     }
 
     internal static float CurrentScale => SignSettings.InRange(_scale?.Value ?? 1f, .25f, 4f) ? _scale?.Value ?? 1f : 1f;
@@ -49,33 +42,26 @@ internal static class SignPlacement
         if (readInput && _inputFrame != Time.frameCount && !SignEditor.BlockGameplay && TakeInput(player))
         {
             _inputFrame = Time.frameCount;
-            if (_edit.Value.IsDown()) { SignEditor.OpenPlacement(ghost.GetComponent<Sign>()); return; }
             bool larger = _larger.Value.IsDown(), smaller = _smaller.Value.IsDown();
             if (larger != smaller) _scale.Value = Mathf.Clamp(CurrentScale + (larger ? .25f : -.25f), .25f, 4f);
         }
-        if (!SignEditor.IsPlacementTarget(ghost)) preview.Apply(CurrentSettings, Caption, player);
+        preview.Apply(CurrentScale, player);
     }
 }
 
 internal sealed class SignPlacementPreview : MonoBehaviour
 {
-    private SignAppearance _appearance;
+    private Vector3 _baseScale;
     private float _shownScale = -1;
-    private string _shown;
-    private void Awake() { _appearance = new SignAppearance(transform, GetComponent<Sign>().m_textWidget); }
-    internal void Apply(SignSettings settings, string caption, Player player)
+    private void Awake() => _baseScale = transform.localScale;
+    internal void Apply(float scale, Player player)
     {
-        string key = settings.Encode() + "\n" + caption;
-        if (key != _shown) { _shown = key; _appearance.Apply(settings, caption); }
-        if (_shownScale == settings.Scale) return;
-        _shownScale = settings.Scale;
-        player.Message(MessageHud.MessageType.TopLeft, global::Runic.Localization.RunicText.Format("text_1c71591837d8", settings.Scale));
+        transform.localScale = _baseScale * scale;
+        if (_shownScale == scale) return;
+        _shownScale = scale;
+        player.Message(MessageHud.MessageType.TopLeft, $"Sign size: {scale:0.##}x — [ smaller / ] larger (configurable)");
     }
-    internal void ShowDraft(SignSettings settings, string caption) { _shown = null; _appearance.Apply(settings, caption); }
-    internal string CompatibilityError(SignSettings settings, string caption) =>
-        settings.VanillaCompatible && _appearance.Export(caption, settings).Length > VanillaSignText.Limit
-            ? "Formatted caption is too long for vanilla mode (4096 including tags). Shorten it or simplify word styling." : "";
-    private void OnDestroy() => _appearance?.Dispose();
+    private void OnDestroy() => transform.localScale = _baseScale;
 }
 
 [HarmonyPatch(typeof(Player), "SetupPlacementGhost")]
@@ -89,10 +75,6 @@ internal static class SignPlacementSetupPatch
 internal static class SignPlacementUpdatePatch
 {
     // Set geometry before vanilla evaluates snapping, contact offsets and placement validity.
-    private static bool Prefix(Player __instance, GameObject ___m_placementGhost)
-    {
+    private static void Prefix(Player __instance, GameObject ___m_placementGhost) =>
         SignPlacement.Preview(__instance, ___m_placementGhost, true);
-        // Freeze the ghost at its last aimed position while the mouse operates the editor.
-        return !SignEditor.IsPlacementTarget(___m_placementGhost);
-    }
 }

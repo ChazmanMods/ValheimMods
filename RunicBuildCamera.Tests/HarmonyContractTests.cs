@@ -17,6 +17,7 @@ namespace RunicBuildCamera.Tests
         internal static void Register()
         {
             TestRunner.Run("Valheim adapter resolves exact installed signatures", AdapterResolvesExactInstalledSignatures);
+            TestRunner.Run("activation refreshes focus and reports rejection; camera exceptions are logged", ActivationDiagnostics);
             TestRunner.Run("all Harmony targets resolve exactly", AllHarmonyTargetsResolveExactly);
             TestRunner.Run("Player.Update remains live while SetControls freezes the avatar", FreezePatchesSetControlsOnly);
             TestRunner.Run("SetControls prefix freezes every avatar action input", SetControlsPrefixFreezesEveryInput);
@@ -329,6 +330,19 @@ namespace RunicBuildCamera.Tests
             TestAssert.True(typeof(PlayerPieceRayRemoteLimitPatch).GetMethod(
                 "Prefix", BindingFlags.Static | BindingFlags.NonPublic) == null,
                 "Remote limit must only narrow a successful vanilla PieceRayTest result.");
+        }
+
+        private static void ActivationDiagnostics()
+        {
+            MethodInfo tick = typeof(BuildCameraRuntime).GetMethod("Tick", AllMethods);
+            TestAssert.True(IlReader.Calls(tick, typeof(Application), "get_isFocused"),
+                "Activation must recover even when the initial focus callback was missed.");
+            TestAssert.True(IlReader.Calls(tick, typeof(BuildCameraRuntime), "ActivationFeedback"));
+            MethodInfo start = typeof(BuildCameraRuntime).GetMethod("TryStart", AllMethods);
+            TestAssert.True(IlReader.Calls(start, typeof(BuildCameraRuntime), "ActivationFeedback"));
+            MethodInfo prefix = typeof(GameCameraUpdateCameraPatch).GetMethod("Prefix", AllMethods);
+            TestAssert.True(IlReader.Calls(prefix, typeof(Diagnostics), "Error"),
+                "Camera failures must be visible after restoring the normal camera.");
         }
 
         private static void ControllerRunEnablesFastMovement()

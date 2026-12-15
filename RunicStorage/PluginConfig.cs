@@ -9,8 +9,16 @@ namespace RunicStorage
 {
     internal static class PluginConfig
     {
-        internal static ConfigEntry<string> QuickStackPrefabIds { get; private set; }
-        internal static ConfigEntry<string> PullPrefabIds { get; private set; }
+        internal static ConfigEntry<bool> EnableQuickStack { get; private set; }
+        internal static ConfigEntry<bool> EnableRestock { get; private set; }
+        internal static ConfigEntry<bool> EnableSortOpenedContainer { get; private set; }
+        internal static ConfigEntry<bool> EnableStoreAllOpenedContainer { get; private set; }
+        internal static ConfigEntry<bool> EnableConsolidate { get; private set; }
+        internal static ConfigEntry<bool> EnableSearch { get; private set; }
+        internal static ConfigEntry<bool> EnableChestRules { get; private set; }
+        internal static ConfigEntry<bool> HideOverlay { get; private set; }
+        internal static ConfigEntry<bool> ShowRulesButton { get; private set; }
+        internal static ConfigEntry<bool> ShowChestLabels { get; private set; }
         internal static ConfigEntry<bool> Enabled { get; private set; }
         internal static ConfigEntry<bool> ShowReadyMessage { get; private set; }
         internal static ConfigEntry<float> RangeMeters { get; private set; }
@@ -24,10 +32,8 @@ namespace RunicStorage
         internal static ConfigEntry<int> HoverMaximumSnapshotCharacters { get; private set; }
         internal static ConfigEntry<float> HoverRefreshIntervalSeconds { get; private set; }
         internal static ConfigEntry<KeyboardShortcut> QuickStackKey { get; private set; }
-        internal static ConfigEntry<KeyboardShortcut> QuickStackSingleModifier { get; private set; }
         internal static ConfigEntry<KeyboardShortcut> RestockKey { get; private set; }
         internal static ConfigEntry<string> RestockTargets { get; private set; }
-        internal static ConfigEntry<KeyboardShortcut> SortPersonalInventoryKey { get; private set; }
         internal static ConfigEntry<KeyboardShortcut> SortOpenedContainerKey { get; private set; }
         internal static ConfigEntry<KeyboardShortcut> StoreAllOpenedContainerKey { get; private set; }
         internal static ConfigEntry<string> LockedContainerSlots { get; private set; }
@@ -45,62 +51,79 @@ namespace RunicStorage
         internal static ConfigEntry<string> ControllerSearch { get; private set; }
         internal static ConfigEntry<bool> DebugTransfers { get; private set; }
 
+        internal static bool OverlayVisible => !(HideOverlay?.Value ?? false);
+
+        internal static bool IsActionEnabled(StorageActionKind action)
+        {
+            if (!(Enabled?.Value ?? false)) return false;
+            switch (action)
+            {
+                case StorageActionKind.QuickStack: return (EnableQuickStack?.Value ?? true);
+                case StorageActionKind.Restock: return (EnableRestock?.Value ?? true);
+                case StorageActionKind.SortOpenedContainer: return (EnableSortOpenedContainer?.Value ?? true);
+                case StorageActionKind.StoreAllOpenedContainer: return (EnableStoreAllOpenedContainer?.Value ?? true);
+                case StorageActionKind.Consolidate: return (EnableConsolidate?.Value ?? true);
+                case StorageActionKind.Search: return (EnableSearch?.Value ?? true) && OverlayVisible;
+                default: return false;
+            }
+        }
+
         internal static void Bind(ConfigFile config)
         {
-            QuickStackPrefabIds = config.Bind("Modded Containers", "QuickStackPrefabIds", "piece_drawer",
-                global::Runic.Localization.RunicText.Get("text_f9dbe38b22fd"));
-            PullPrefabIds = config.Bind("Modded Containers", "PullPrefabIds", "piece_drawer",
-                global::Runic.Localization.RunicText.Get("text_980709710050"));
-            Enabled = config.Bind("General", "Enabled", true, global::Runic.Localization.RunicText.Get("text_340e175cb779"));
+            EnableQuickStack = config.Bind("Features", "QuickStack", true, "Enable QuickStack independently, including keyboard and controller input.");
+            EnableRestock = config.Bind("Features", "Restock", true, "Enable Restock independently, including keyboard and controller input.");
+            EnableSortOpenedContainer = config.Bind("Features", "SortOpenedContainer", true, "Enable SortOpenedContainer independently, including keyboard and controller input.");
+            EnableStoreAllOpenedContainer = config.Bind("Features", "StoreAllOpenedContainer", true, "Enable StoreAllOpenedContainer independently, including keyboard and controller input.");
+            EnableConsolidate = config.Bind("Features", "Consolidate", true, "Enable Consolidate independently, including keyboard and controller input.");
+            EnableSearch = config.Bind("Features", "Search", true, "Enable Search independently, including keyboard and controller input.");
+            EnableChestRules = config.Bind("Features", "ChestRules", true, "Enable chest rule editing, memory updates, and rule-based Quick Stack routing. Disabling preserves saved rules and uses matching contents instead.");
+            HideOverlay = config.Bind("UI", "HideOverlay", false, "Hide all Storage UI additions: rules button, search picker/highlights, chest labels, hover contents and startup reminder. Transfer shortcuts remain available.");
+            ShowRulesButton = config.Bind("UI", "ShowRulesButton", true, "Show the Quick Stack Rules button. Hiding it preserves saved routing rules.");
+            ShowChestLabels = config.Bind("UI", "ShowChestLabels", true, "Display saved exterior chest labels locally without changing chest data.");
+            Enabled = config.Bind("General", "Enabled", true, "Enable Runic Storage gameplay actions.");
             ShowReadyMessage = config.Bind("General", "ShowReadyMessage", true,
-                global::Runic.Localization.RunicText.Get("text_37acb38649e3"));
+                "Show a one-time in-world control reminder after the local player loads.");
             RangeMeters = config.Bind("Discovery", "RangeMeters", 20f,
-                new ConfigDescription(global::Runic.Localization.RunicText.Get("text_c80e4d62bbc8"), new AcceptableValueRange<float>(1f, 50f)));
+                new ConfigDescription("Nearby storage radius. Hard limited to 50 meters.", new AcceptableValueRange<float>(1f, 50f)));
             MaximumCandidates = config.Bind("Discovery", "MaximumCandidates", 64,
-                new ConfigDescription(global::Runic.Localization.RunicText.Get("text_81d1e63d0211"), new AcceptableValueRange<int>(1, 256)));
+                new ConfigDescription("Maximum cached containers examined per action.", new AcceptableValueRange<int>(1, 256)));
             ProtectHotbar = config.Bind("Safety", "ProtectHotbar", true,
-                global::Runic.Localization.RunicText.Get("text_5c5d641c67ad"));
+                "Never quick-stack, store-all, or consolidate items in the top-row hotbar.");
             ShowContentsOnHover = config.Bind("Hover", "ShowContents", true,
-                global::Runic.Localization.RunicText.Get("text_9006a780df66"));
+                "List a closed authorized container's synchronized contents in its hover text. Private, busy, unsynchronized, or Runic-reserved containers retain vanilla text only.");
             HoverMaximumItemKinds = config.Bind("Hover", "MaximumItemKinds", 8,
-                new ConfigDescription(global::Runic.Localization.RunicText.Get("text_cb0291602bfc"), new AcceptableValueRange<int>(1, 24)));
+                new ConfigDescription("Maximum distinct item kinds shown in one hover summary.", new AcceptableValueRange<int>(1, 24)));
             HoverItemsPerLine = config.Bind("Hover", "ItemsPerLine", 3,
-                new ConfigDescription(global::Runic.Localization.RunicText.Get("text_bd19c2bd5b7d"), new AcceptableValueRange<int>(1, 4)));
+                new ConfigDescription("Maximum item kinds placed on each summary line.", new AcceptableValueRange<int>(1, 4)));
             HoverMaximumCharacters = config.Bind("Hover", "MaximumCharacters", 320,
-                new ConfigDescription(global::Runic.Localization.RunicText.Get("text_28a4a81bb673"), new AcceptableValueRange<int>(64, 1024)));
+                new ConfigDescription("Hard character ceiling for the complete generated contents suffix, including formatting tags.", new AcceptableValueRange<int>(64, 1024)));
             HoverMaximumStacksExamined = config.Bind("Hover", "MaximumStacksExamined", 256,
-                new ConfigDescription(global::Runic.Localization.RunicText.Get("text_eeb8535a9c0d"), new AcceptableValueRange<int>(16, 1024)));
+                new ConfigDescription("Maximum inventory stacks examined when rebuilding one changed summary. Additional stacks are reported as unscanned.", new AcceptableValueRange<int>(16, 1024)));
             HoverMaximumSnapshotCharacters = config.Bind("Hover", "MaximumSnapshotCharacters", 262144,
-                new ConfigDescription(global::Runic.Localization.RunicText.Get("text_585364fc88e1"), new AcceptableValueRange<int>(16384, 1048576)));
+                new ConfigDescription("Maximum persisted Base64 inventory characters accepted for an exact hover snapshot. Oversized third-party containers retain vanilla text.", new AcceptableValueRange<int>(16384, 1048576)));
             HoverRefreshIntervalSeconds = config.Bind("Hover", "FailedRefreshRetrySeconds", 0.5f,
-                new ConfigDescription(global::Runic.Localization.RunicText.Get("text_703485340375"), new AcceptableValueRange<float>(0.1f, 5f)));
+                new ConfigDescription("Retry delay after a container cannot prove an exact synchronized inventory snapshot. Stable summaries remain cached by exact persisted item-payload evidence.", new AcceptableValueRange<float>(0.1f, 5f)));
             QuickStackKey = config.Bind("Keys", "QuickStack", new KeyboardShortcut(KeyCode.Q, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_db7d4548125e"));
-            QuickStackSingleModifier = config.Bind("Keys", "QuickStackSingleModifier",
-                new KeyboardShortcut(KeyCode.LeftShift, KeyCode.LeftControl),
-                global::Runic.Localization.RunicText.Get("quick_stack_single_modifier"));
+                "Deposit eligible carried stacks into authorized nearby containers already holding that item.");
             RestockKey = config.Bind("Keys", "Restock", new KeyboardShortcut(KeyCode.R, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_b62be2d6c34b"));
+                "Restock configured carried targets from authorized nearby storage.");
             RestockTargets = config.Bind("Restock", "Targets", "Wood=50,Stone=50",
-                global::Runic.Localization.RunicText.Get("text_ff38805f2729"));
+                "Comma-separated prefab/name targets, for example Wood=50,Stone=50.");
             SortOpenedContainerKey = config.Bind("Keys", "SortOpenedContainer", new KeyboardShortcut(KeyCode.S, KeyCode.LeftAlt),
-                "Sort the currently open chest.");
-            SortPersonalInventoryKey = config.Bind("Keys", "SortPersonalInventory",
-                new KeyboardShortcut(KeyCode.P, KeyCode.LeftShift, KeyCode.LeftControl),
-                "Sort your personal inventory while preserving protected items and slots.");
+                "Sort the currently opened authorized container by category, name, quality, then weight.");
             StoreAllOpenedContainerKey = config.Bind("Keys", "StoreAllOpenedContainer", new KeyboardShortcut(KeyCode.A, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_9432793f9256"));
+                "Store every eligible carried item in the currently opened authorized locally owned container.");
             LockedContainerSlots = config.Bind("Sort", "LockedSlots", string.Empty,
-                global::Runic.Localization.RunicText.Get("text_bdb9a2049fde"));
+                "Semicolon-separated zero-based slots to leave fixed, for example 0,0;1,0.");
             ConsolidateKey = config.Bind("Keys", "ConsolidateCarriedStacks", new KeyboardShortcut(KeyCode.C, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_9568168aaf98"));
+                "Safely consolidate compatible carried stacks while respecting protected slots and equipment.");
             SearchKey = config.Bind("Keys", "Search", new KeyboardShortcut(KeyCode.F, KeyCode.LeftAlt),
-                global::Runic.Localization.RunicText.Get("text_0de747a97dc1"));
+                "Open a selectable list of item kinds in authorized nearby containers and highlight every matching chest.");
             SearchItem = config.Bind("Search", "SearchItem", "Wood",
-                global::Runic.Localization.RunicText.Get("text_0b403f3328e2"));
+                "Legacy setting retained for configuration compatibility; Alt+F now opens the complete nearby-item list.");
             SearchMenuFontSize = config.Bind("Search", "MenuFontSize", 14,
                 new ConfigDescription(
-                    global::Runic.Localization.RunicText.Get("text_1ffa52cdbe74"),
+                    "Font size for every title, label, text field, and button in the Alt+F nearby-item window.",
                     new AcceptableValueRange<int>(10, 32)));
             bool hadPersistedSearchMenuFontColor = TryReadAndRemoveLegacySearchMenuFontColor(
                 config,
@@ -109,25 +132,25 @@ namespace RunicStorage
                 "Search",
                 "MenuFontColor",
                 StorageSearchMenuAppearance.DefaultFontColor,
-                global::Runic.Localization.RunicText.Get("text_022702280f9d"));
+                "Named font color for the complete Alt+F nearby-item window. Configuration Manager presents the available colors as a dropdown.");
             if (hadPersistedSearchMenuFontColor)
                 SearchMenuFontColor.Value = persistedSearchMenuFontColor;
             ControllerShortcuts = config.Bind("Controller", "Enabled", true,
-                global::Runic.Localization.RunicText.Get("text_95eba864befa"));
+                "Enable controller chords resolved through Valheim's current ZInput action map.");
             ControllerModifier = config.Bind("Controller", "ModifierAction", "JoyAltKeys",
-                global::Runic.Localization.RunicText.Get("text_26f0831c752c"));
+                "Valheim ZInput action held as the controller modifier. Change only to an existing action name.");
             ControllerQuickStack = config.Bind("Controller", "QuickStackAction", "JoyDPadDown",
-                global::Runic.Localization.RunicText.Get("text_90bca5befeac"));
+                "Valheim ZInput action pressed with ModifierAction to Quick Stack.");
             ControllerRestock = config.Bind("Controller", "RestockAction", "JoyDPadUp",
-                global::Runic.Localization.RunicText.Get("text_deebb0d367e0"));
+                "Valheim ZInput action pressed with ModifierAction to Restock.");
             ControllerSort = config.Bind("Controller", "SortOpenedContainerAction", "JoyRStick",
-                global::Runic.Localization.RunicText.Get("text_e633ef105cf6"));
+                "Valheim ZInput action pressed with ModifierAction to sort the opened container.");
             ControllerConsolidate = config.Bind("Controller", "ConsolidateAction", "JoyDPadLeft",
-                global::Runic.Localization.RunicText.Get("text_b27dc2d1856e"));
+                "Valheim ZInput action pressed with ModifierAction to consolidate carried stacks.");
             ControllerSearch = config.Bind("Controller", "SearchAction", "JoyDPadRight",
-                global::Runic.Localization.RunicText.Get("text_9138fc4bdde0"));
+                "Valheim ZInput action pressed with ModifierAction to search nearby storage.");
             DebugTransfers = config.Bind("Diagnostics", "DebugTransfers", false,
-                global::Runic.Localization.RunicText.Get("text_5b7619e46a9a"));
+                "Log detected controls, routing decisions, discovery counts, action summaries, transfer legs, and stable no-op/denial codes.");
         }
 
         private static bool TryReadAndRemoveLegacySearchMenuFontColor(

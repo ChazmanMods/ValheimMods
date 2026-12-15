@@ -1,35 +1,9 @@
-## 1.3.0
-
-- Added authenticated selected-player God, Ghost, Fly and No-cost controls and mode-status results.
-- Added duration and intensity parameters for selected-player status effects.
-- Updated character-action compatibility for RunicSentinel 1.6.0 and RunicSentinelClient 1.0.4.
-
-## 1.2.0
-- Integrated Server Devcommands 1.109 command and feature baseline into Sentinel; no separate Server Devcommands plugin is required.
-- Added status-effect duration and intensity, command aliases/chains/waits, bindings, parameter autocomplete, command permissions and gameplay options.
-- Preserved Sentinel backend administrator checks and connection-bound command requests; expanded chains authorize each executable command separately.
-- Adapted Valheim 1.0 API changes; YAML configuration support is embedded in the shipped DLL.
-- Command configuration files use RunicSentinel-prefixed names. Automatic devcommands is available but defaults off.
-
-## 1.1.6
-
-- Add selected-player actions through a bounded, exact-server/character RPC receiver: raise/reset skills, heal, clear food/status, adrenaline and registered status effects.
-- Preserve affected-player cheat confirmation, reject replays and show acknowledged completion or failure.
-
-## 1.1.5
-
-- Repair the player roster transport with Valheim's bundled JSON serializer.
-- Add authenticated native administrator/ban file changes, exact-peer kicking, file backups and role-source visibility.
-- Add actual server/world metadata and recent enforcement findings.
-- Generate distinct readable health/network reports and authenticated chunked downloads.
-
-## 1.1.3
-
-- Added server authorization for the F3 command dashboard, named server mod metadata, and administrator-only player reports.
-- Added Server Devcommands as an installation dependency. Provider permissions remain required.
-- Added per-mod language files using Valheim's selected language, with English fallback and no new plugin dependency.
-
 # Changelog
+
+## Unreleased
+
+- Added Server Devcommands 1.113.0 as a package dependency and a server-authorized command request endpoint for full Sentinel's F3 Commands tab.
+- Retained provider permission enforcement and the server-only binary boundary; missing command dependencies do not disable admission.
 
 ## 1.1.2 - 2026-09-14
 
@@ -71,20 +45,12 @@
 
 - Added a distinct gold-and-ember authority icon with a fortified server-network badge.
 - Added a distinct authority-only Sentinel package for dedicated servers and listen hosts.
-
+- Reused the full Sentinel policy, admission, enforcement, identity, backup, reporting, and
+  administrator-backend source at compile time without adding a shared runtime DLL.
+- Compiled out client profile reporting, client challenge/decision handling, native client-handshake
+  resume, the F3 administrator GUI, cursor control, and player-input patches.
 - Added earliest-role preparation, exact authoritative-network lifetime tracking, and permanent
   Required-mode world-load and native-admission gates for authority-start failures; accidental
   player-only installations remain inert.
 - Kept the v2 direct admission wire name compatible with Runic Sentinel Client and full Sentinel.
 - Made the server-only and full authority packages mutually incompatible.
-
-## Authority package boundary
-
-- Compiled out client profile reporting and administrator GUI code; the dedicated package only contains authority-side handlers.
-## 1.2.1
-- Fixed private-field access exceptions that interrupted player login and periodic network updates.
-- Removed local-player ghost network hooks from the dedicated server and moved optional position updates out of player-list construction.
-## 1.2.2
-- Resolve character IDs from the current peer-owned character ZDO instead of the unused legacy peer PlayerID field.
-- Restore matching player-action readiness and accurate roster IDs for administrator teleport targeting.
-- Keep exact connection, ownership, character-change and disconnect checks; existing Sentinel Client 1.0.3 and full Sentinel 1.5.1 remain compatible.

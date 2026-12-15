@@ -1,4 +1,4 @@
-# Runic Precision Build Tool 2.0.9 â€” Instructions
+# Runic Precision Build Tool 2.0.3 — Instructions
 
 ## Start and stop
 
@@ -51,14 +51,21 @@ With precision mode active and the piece menu closed:
 - F11 attempts a one-shot undo of the most recent eligible placement from this session.
 - F12 attempts a bounded area repair around the player.
 
-Undo requires an unchanged, undamaged piece that you created and that does not support another structure. Area repair uses normal Hammer durability and permissions. Pieces currently controlled by another player or the server are skipped.
+Both actions use fresh native checks and change only exact loaded pieces whose `ZNetView` Valheim
+currently assigns to the local peer. Undo additionally requires the original unchanged, full-health,
+inert, structurally independent placement. Area repair charges normal hammer durability once for
+each successful repair. Peer-owned or server-owned pieces are skipped; ownership is never claimed.
+
+This applies equally to solo, listen-host, and dedicated-client play. A failed action creates no
+pending operation, persistent journal, inventory lock, or recovery task.
+
+## Failure behavior
+
+The readout augments Valheim's selected-piece panel and hides only its own rows when appropriate.
+If an installed Valheim method or IL seam differs from the audited 1.0.7 contract, the plugin
+disables its hooks and leaves vanilla building available. Version 2.0.3 supports keyboard/mouse and
+has no controller bindings.
 
 ### Building an arch
 
 Aim at the preceding beam and press Keypad0 to match its orientation. Toggle F4 to LOCAL. For a horizontal wood beam with yellow X along its length, Shift + Wheel bends about pink Z; Shift + V + Wheel bends in one-degree steps. Snap the ends before placing. Alt + Wheel turns around yellow X and twists this beam. Model axes differ between pieces; G shows the actual rotation axes.
-
-## Support My Work
-
-Enjoying the mods? You can support my work and future creations. Thank you for playing!
-
-[Support My Work](https://buymeacoffee.com/the_artful_engineer)

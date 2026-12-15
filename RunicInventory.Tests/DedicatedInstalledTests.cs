@@ -20,7 +20,7 @@ namespace RunicInventory.Tests
         {
             using SHA256 sha = SHA256.Create();
             string hash = Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(TestPaths.InstalledDedicatedValheim)));
-            TestAssert.Equal("F4EC6D8FC07054058F5E98040B3C1C65BDF0B061FD2ED27087EF48F29586B737", hash);
+            TestAssert.Equal("E095CD28AC4190793A5D59048DDFC6037519CB35545D589D4CE0915314F59725", hash);
         }
 
         private static void ServerContractsAreExact()

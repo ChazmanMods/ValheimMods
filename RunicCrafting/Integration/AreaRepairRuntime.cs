@@ -45,15 +45,15 @@ namespace RunicCrafting.Integration
                 // Moving out of the starting area cannot expand a queued request's repair reach.
                 if ((player.transform.position - _origin).sqrMagnitude > 4f ||
                     Math.Abs(AreaRepairPolicy.Radius(Configuration.AreaRepairRadius.Value) - _radius) > 0.01f)
-                { Message(player, global::Runic.Localization.RunicText.Get("text_510736362d5b")); Reset(); return; }
+                { Message(player, "Area repair cancelled after movement or radius change."); Reset(); return; }
                 _nextPulse = Time.unscaledTime + 0.05f;
                 int repaired = Pending.Step(piece => Repair(player, piece));
                 _submitted += repaired;
                 if (repaired > 0) PlayRepairFeedback(player);
                 if (Pending.Count == 0)
                 {
-                    Message(player, _submitted > 0 ? global::Runic.Localization.RunicText.Get("text_f3a2af40e71b") + _submitted + global::Runic.Localization.RunicText.Get("text_8debecd1e1de") :
-                        global::Runic.Localization.RunicText.Get("text_757c04af9403"));
+                    Message(player, _submitted > 0 ? "Area repair: sent " + _submitted + " structure repair requests." :
+                        "Area repair: no damaged, accessible hammer structures could be repaired.");
                     HammerPieces.Clear(); _player = null; _network = null;
                     _nextStart = Time.unscaledTime + 1f;
                 }
@@ -62,7 +62,7 @@ namespace RunicCrafting.Integration
             {
                 Reset();
                 Plugin.Log?.LogWarning("Area repair stopped: " + error.Message);
-                Message(Player.m_localPlayer, global::Runic.Localization.RunicText.Get("text_f1ff0afcea50"));
+                Message(Player.m_localPlayer, "Area repair stopped; check the BepInEx log.");
             }
         }
 
@@ -87,7 +87,7 @@ namespace RunicCrafting.Integration
             _repairSound = null; _nextSound = 0f;
             // Resolve the registered Hammer table at each keypress, including mod-added hammer pieces.
             PieceTable table = ObjectDB.instance?.GetItemPrefab("Hammer")?.GetComponent<ItemDrop>()?.m_itemData?.m_shared?.m_buildPieces;
-            if (table == null) { Message(player, global::Runic.Localization.RunicText.Get("text_355726b64c1b")); return; }
+            if (table == null) { Message(player, "Area repair: hammer build catalog is unavailable."); return; }
             foreach (GameObject prefab in table.m_pieces)
             {
                 Piece piece = prefab != null ? prefab.GetComponent<Piece>() : null;
@@ -119,9 +119,9 @@ namespace RunicCrafting.Integration
                 if (!Pending.Add(piece)) { truncated = true; break; }
             }
             _nextStart = Time.unscaledTime + 1f;
-            Message(player, Pending.Count == 0 ? global::Runic.Localization.RunicText.Get("text_9901ef28015a") :
-                global::Runic.Localization.RunicText.Get("text_2800cf37e65d") + _radius + global::Runic.Localization.RunicText.Get("text_ec75af7e5f7c") +
-                (truncated ? global::Runic.Localization.RunicText.Get("text_cf32903b99fe") : ""));
+            Message(player, Pending.Count == 0 ? "Area repair: no loaded hammer structures in range." :
+                "Area repair started (" + _radius + "m). Stay nearby while repairs finish." +
+                (truncated ? " Large-area limit reached; press again for remaining damaged pieces." : ""));
         }
 
         private static bool Repair(Player player, Piece piece)
@@ -160,6 +160,6 @@ namespace RunicCrafting.Integration
         }
 
         private static void Message(Player player, string message) =>
-            player?.Message(MessageHud.MessageType.TopLeft, global::Runic.Localization.RunicText.Get("text_3ebccbaa12dc") + message);
+            player?.Message(MessageHud.MessageType.TopLeft, "Runic Crafting: " + message);
     }
 }

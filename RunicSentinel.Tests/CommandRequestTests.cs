@@ -7,19 +7,9 @@ namespace RunicSentinel.Tests
 {
     internal static partial class Program
     {
-        private static void IntegratedCommandBounds()
-        {
-            foreach(string name in new[]{"save","skiptime","event","stopevent","players","SETKEY"})True(SentinelCommandRouting.IsWorldCommand(name));
-            foreach(string name in new[]{"spawn","debugmode","nocost","fly","goto","save;shutdown"})False(SentinelCommandRouting.IsWorldCommand(name));
-            True(SentinelCommandRouting.TryCoordinates("100,-200,30",out float x,out float y,out float z));Equal(100f,x);Equal(30f,y);Equal(-200f,z);
-            foreach(string invalid in new[]{"NaN,0,0","Infinity,1,1","20001,0,0","1,2","1,2,3,4","1;shutdown,2,3"})False(SentinelCommandRouting.TryCoordinates(invalid,out _,out _,out _));
-            True(SentinelCommandRouting.TryReport("steam:123",out string account,out string kind));Equal("steam:123",account);Equal("all",kind);
-            foreach(string valid in new[]{"objects","activity","snapshot","all"}){True(SentinelCommandRouting.TryReport("steam:123\n"+valid,out _,out kind));Equal(valid,kind);}
-            foreach(string invalid in new[]{"","\nall","steam:123\nall\nextra","steam:123\ndelete","steam:12\r3\nobjects",new string('x',129)})False(SentinelCommandRouting.TryReport(invalid,out _,out _));
-        }
         private static void CommandPayloadBounds()
         {
-            foreach (string valid in new[] { "tp Bjorn Astrid", "server stopevent", "spawn Wood 10", "nocost", "debugmode", "alias tour goto 1,2;wait 1000;goto 3,4", "bind F7 fly;wait 100;fly" })
+            foreach (string valid in new[] { "tp Bjorn Astrid", "server stopevent", "spawn Wood 10", "nocost", "debugmode" })
             {
                 True(SentinelCommandRequest.TryDecode(SentinelCommandRequest.Encode(valid), out string result));
                 Equal(valid, result);
