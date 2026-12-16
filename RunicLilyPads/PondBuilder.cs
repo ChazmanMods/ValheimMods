@@ -55,6 +55,7 @@ namespace RunicLilyPads
     [HarmonyPatch(typeof(Heightmap),"ApplyModifiers")]
     static class PondTerrain
     {
+        static readonly Dictionary<Heightmap,Color[]> OriginalPaintMasks=new Dictionary<Heightmap,Color[]>();
         internal static bool Sample(Vector3 point,out float height){
             var h=Heightmap.FindHeightmap(point);height=0;if(!h)return false;
             var local=point-h.transform.position;
@@ -77,7 +78,14 @@ namespace RunicLilyPads
                 float radius=pond.Settings.Width*.5f+3.5f;
                 if(Mathf.Abs(origin.x-pond.transform.position.x)<=half+radius&&Mathf.Abs(origin.z-pond.transform.position.z)<=half+radius)footprints.Add(PondNetwork.Footprint(pond));
             }
-            if(footprints.Count==0)return;
+            if(footprints.Count==0){
+                if(OriginalPaintMasks.TryGetValue(__instance,out var original)){
+                    int count=Math.Min(original.Length,___m_paintMask.width*___m_paintMask.height);
+                    for(int i=0;i<count;i++)___m_paintMask.SetPixel(i%___m_paintMask.width,i/___m_paintMask.width,original[i]);
+                    ___m_paintMask.Apply();OriginalPaintMasks.Remove(__instance);
+                }
+                return;
+            }
             var groups=PondMergeMath.Groups(footprints);
             for(int z=0;z<=width;z++)for(int x=0;x<=width;x++){
                 int index=z*(width+1)+x;var world=origin+new Vector3(x*spacing-half,0,z*spacing-half);
@@ -89,10 +97,18 @@ namespace RunicLilyPads
                     ___m_heights[index]=(float)result-origin.y;
                 }
             }
+            if(!OriginalPaintMasks.ContainsKey(__instance)){
+                var original=new Color[___m_paintMask.width*___m_paintMask.height];
+                for(int z=0;z<___m_paintMask.height;z++)for(int x=0;x<___m_paintMask.width;x++)original[z*___m_paintMask.width+x]=___m_paintMask.GetPixel(x,z);
+                OriginalPaintMasks[__instance]=original;
+            }
+            var baseline=OriginalPaintMasks[__instance];
             for(int z=0;z<___m_paintMask.height;z++)for(int x=0;x<___m_paintMask.width;x++){
                 var world=origin+new Vector3((x+.5f)*spacing-half,0,(z+.5f)*spacing-half);double distance=2;
                 foreach(var p in footprints)distance=Math.Min(distance,p.Distance(world.x,world.z));
-                if(distance<1.01){var color=___m_paintMask.GetPixel(x,z);float t=Mathf.Clamp01((1.01f-(float)distance)/.08f);___m_paintMask.SetPixel(x,z,Color.Lerp(color,new Color(1,0,0,0),t));}
+                var color=baseline[z*___m_paintMask.width+x];
+                if(distance<1.01){float t=Mathf.Clamp01((1.01f-(float)distance)/.08f);color=Color.Lerp(color,new Color(1,0,0,0),t);}
+                ___m_paintMask.SetPixel(x,z,color);
             }
             if(GardenPiece.Ponds.Count>0)___m_paintMask.Apply();
         }
