@@ -21,9 +21,9 @@ foreach(var name in names){var from=donor.MainModule.GetType("RunicLilyPads."+na
 foreach(var name in names){var from=donor.MainModule.GetType("RunicLilyPads."+name);var target=module.GetType(from.FullName);foreach(var m in from.Methods)if(m.HasBody)CopyBody(m,target.Methods.Single(x=>x.FullName==m.FullName));}
 var registration=module.GetType("RunicLilyPads.GardenModels").Methods.Single(m=>m.Name=="RegisterLilies");snapshots.Remove(registration.FullName);
 var il=registration.Body.GetILProcessor();var ret=registration.Body.Instructions.Last();il.InsertBefore(ret,il.Create(OpCodes.Call,module.GetType("RunicLilyPads.ArcaneLily").Methods.Single(m=>m.Name=="Register")));
-original.Name.Version=new Version(1,4,1,0);
-foreach(var a in original.CustomAttributes.Where(a=>a.AttributeType.Name is "AssemblyFileVersionAttribute" or "AssemblyInformationalVersionAttribute"))a.ConstructorArguments[0]=new CustomAttributeArgument(module.TypeSystem.String,"1.4.1.0");
-module.GetType("RunicLilyPads.Plugin").CustomAttributes.Single(a=>a.AttributeType.Name=="BepInPlugin").ConstructorArguments[2]=new CustomAttributeArgument(module.TypeSystem.String,"1.4.1");
+original.Name.Version=new Version(1,4,2,0);
+foreach(var a in original.CustomAttributes.Where(a=>a.AttributeType.Name is "AssemblyFileVersionAttribute" or "AssemblyInformationalVersionAttribute"))a.ConstructorArguments[0]=new CustomAttributeArgument(module.TypeSystem.String,"1.4.2.0");
+module.GetType("RunicLilyPads.Plugin").CustomAttributes.Single(a=>a.AttributeType.Name=="BepInPlugin").ConstructorArguments[2]=new CustomAttributeArgument(module.TypeSystem.String,"1.4.2");
 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(args[2]))!);original.Write(args[2]);
 using var check=AssemblyDefinition.ReadAssembly(args[2]);
 foreach(var m in Types(check.MainModule.Types).SelectMany(t=>t.Methods))if(snapshots.TryGetValue(m.FullName,out var fingerprint)&&Fingerprint(m)!=fingerprint)throw new Exception("Unexpected baseline change: "+m.FullName);
