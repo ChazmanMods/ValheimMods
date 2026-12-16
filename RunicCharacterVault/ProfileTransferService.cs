@@ -27,7 +27,7 @@ namespace RunicCharacterVault
         private readonly Dictionary<ZRpc, IncomingTransfer> _uploads = new Dictionary<ZRpc, IncomingTransfer>();
         private readonly Dictionary<string, ZRpc> _enrollments = new Dictionary<string, ZRpc>(StringComparer.Ordinal);
         private readonly ClientSaveLifecycle _clientLifecycle = new ClientSaveLifecycle();
-        private readonly VaultStorage _storage = new VaultStorage();
+        private readonly VaultStorage _storage;
         private readonly CharacterAdmissionEvaluator _admission;
         private readonly ProfileCommitQueue _commits;
         private readonly ServerFinalSaveMonitor _finalSaveMonitor = new ServerFinalSaveMonitor();
@@ -38,12 +38,13 @@ namespace RunicCharacterVault
         private PlayerProfile _pendingProfile;
         private IReadOnlyList<StartingItem> _serverStartingItems = Array.Empty<StartingItem>();
 
-        internal ProfileTransferService(SynchronizationContext unityContext)
+        internal ProfileTransferService(SynchronizationContext unityContext, string storageDirectory)
         {
             if (unityContext == null)
             {
                 throw new ArgumentNullException(nameof(unityContext));
             }
+            _storage = new VaultStorage(storageDirectory);
             _admission = new CharacterAdmissionEvaluator(_storage);
             _commits = new ProfileCommitQueue(_storage, unityContext,
                 ConfirmBackgroundCommit);

@@ -33,7 +33,7 @@ namespace RunicCharacterVault
                 "Enables verbose PlayFab Party logging for local diagnostics.").Value;
             Log = InitializePlugin(PluginGuid);
             Settings = new CharacterVaultSettings(Config);
-            Transfers = new ProfileTransferService(SynchronizationContext.Current);
+            Transfers = new ProfileTransferService(SynchronizationContext.Current, Settings.StorageDirectory);
             Coordinator = new GracefulShutdownCoordinator(SynchronizationContext.Current);
             DisconnectCoordinator = new VoluntaryDisconnectCoordinator();
             ServerDisconnects = new ServerDisconnectSaveCoordinator();

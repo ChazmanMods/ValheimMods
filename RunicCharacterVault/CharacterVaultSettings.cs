@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using BepInEx;
 using BepInEx.Configuration;
 using RunicCharacterVault.Shared;
 
@@ -11,6 +13,7 @@ namespace RunicCharacterVault
         private readonly ConfigEntry<bool> allowMultipleCharacters;
         private readonly ConfigEntry<bool> allowExistingCharacters;
         private readonly ConfigEntry<string> startingItems;
+        private readonly ConfigEntry<string> storageDirectory;
 
         internal CharacterVaultSettings(ConfigFile config)
         {
@@ -24,11 +27,22 @@ namespace RunicCharacterVault
             startingItems = config.Bind(
                 "Server", "StartingItems", string.Empty,
                 "Optional comma-separated Valheim prefab:quantity pairs for newly enrolled characters.");
+            storageDirectory = config.Bind(
+                "Server", "StorageDirectory", "RunicCharacterVault/characters",
+                "CharacterVault profile directory. Relative paths are resolved from the Valheim server directory, outside BepInEx/config.");
         }
 
         internal bool AllowMultipleCharacters { get; private set; }
         internal bool AllowExistingCharacters { get; private set; }
         internal IReadOnlyList<StartingItem> StartingItems { get; private set; }
+        internal string StorageDirectory => ResolveStorageDirectory(storageDirectory.Value);
+
+        private static string ResolveStorageDirectory(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return Path.Combine(Paths.GameRootPath, "RunicCharacterVault", "characters");
+            return Path.IsPathRooted(value) ? value : Path.GetFullPath(Path.Combine(Paths.GameRootPath, value));
+        }
 
         internal void InitializeServer()
         {
