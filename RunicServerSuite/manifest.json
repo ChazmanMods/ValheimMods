@@ -1,0 +1,7 @@
+{
+  "name": "RunicServerSuite",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/ChazmanMods/ValheimMods/tree/main/RunicServerSuite",
+  "description": "A server-only Runic bundle for console-compatible production automation and authoritative character vaults.",
+  "dependencies": ["denikson-BepInExPack_Valheim-5.4.2350"]
+}
