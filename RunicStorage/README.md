@@ -226,3 +226,7 @@ Support is completely optional. Playing the mods, reporting bugs, sharing feedba
 Thanks for supporting Chazman's Mods and the continued development of RunicSuite, ArcaneDecor, and other projects!
 
 [Support My Work](https://buymeacoffee.com/the_artful_engineer)
+
+### Chest-mod compatibility
+
+If another chest mod rewrites InventoryGui.UpdateContainer before Runic Storage, the enhanced shared-chest view remains on native behavior for that method. Runic Storage logs a warning and keeps unrelated inventory features available instead of failing closed during startup.

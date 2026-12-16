@@ -174,7 +174,12 @@ internal static class MultiAccessViewOwnershipPatch
             if (instruction.Calls(native)) { instruction.opcode = OpCodes.Call; instruction.operand = view; replaced++; }
             yield return instruction;
         }
-        if (replaced != 1) throw new InvalidOperationException("Native chest view ownership call did not match expected IL");
+        if (replaced != 1)
+        {
+            // Another chest mod may have already rewritten InventoryGui.UpdateContainer.
+            // Preserve native behavior instead of aborting all Runic Storage patches.
+            Plugin.Log?.LogWarning("Runic Storage: UpdateContainer ownership guard was not rewritten; preserving native chest behavior for compatibility.");
+        }
     }
 }
 [HarmonyPatch(typeof(Container), "Load")]
